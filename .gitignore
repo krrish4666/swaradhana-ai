@@ -1,0 +1,43 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Songs, stems, models, and user artifacts (keep out of git)
+songs/
+data/
+models/
+outputs/
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.aac
+*.mp4
+*.zip
+*.ckpt
+*.onnx
+*.pth
+*.pt
+*.bin
+*.safetensors
+
+# Web
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Environment & IDE
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.github/modernize/
+Audio samples/
+Screenshot*.png

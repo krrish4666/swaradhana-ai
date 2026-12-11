@@ -1,0 +1,19 @@
+audio-separator[cpu]==0.49.1
+onnxruntime==1.32.0
+torch==2.15.0
+soundfile==0.14.0
+soxr==1.2.0
+scipy==1.17.1
+numpy==2.4.6
+huggingface-hub==2.7.0
+requests==2.34.2
+transformers==5.27.0
+uroman==1.3.1.1
+unidecode==1.4.0
+nltk==3.10.4
+ctc-forced-aligner @ git+https://github.com/MahmoudAshraf97/ctc-forced-aligner.git@277720ff832f6ec92bc97e32c7a6eda5dc466277
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+httpx==0.29.0
+pytest==9.2.0
