@@ -4,6 +4,10 @@ import {
   renderVisualizerFrame,
   type NoteHitBox,
   type RenderTelemetry,
+  ROW_HEIGHT,
+  AXIS_TOP_PAD,
+  AXIS_BOTTOM_PAD,
+  Y_AXIS_WIDTH,
 } from "./canvasRenderer";
 import {
   buildLineScreens,
@@ -34,18 +38,119 @@ declare global {
   }
 }
 
-type SourceMode = "backend" | "local";
+const DEVANAGARI_LABELS = ["सा", "रे", "रे", "ग", "ग", "म", "म'", "प", "ध", "ध", "नि", "नि"];
+const LATIN_SARGAM_LABELS = ["Sa", "re", "Re", "ga", "Ga", "Ma", "Ma'", "Pa", "dha", "Dha", "ni", "Ni"];
+const KOMAL_INDICES = new Set([1, 3, 8, 10]);
+
+interface LyricWordToken {
+  text: string;
+  start: number;
+  end: number;
+}
+
+interface WordNoteGroup {
+  token: LyricWordToken;
+  notes: Note[];
+}
 
 function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return "0:00.0";
   const mins = Math.floor(sec / 60);
-  const rem = sec - mins * 60;
-  return `${mins}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
+  const secs = Math.floor(sec % 60);
+  const ms = Math.floor((sec * 10) % 10);
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}.${ms}`;
+}
+
+function formatTimeShort(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return "0:00";
+  const mins = Math.floor(sec / 60);
+  const secs = Math.floor(sec % 60);
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
+
+function formatNoteSargam(hz: number, saHz: number): { devanagari: string; latin: string; western: string } {
+  const midi = Math.round(hzToFractionalMidi(hz));
+  const saMidi = Math.round(hzToFractionalMidi(saHz));
+  const st = midi - saMidi;
+  const idx = ((st % 12) + 12) % 12;
+  const octaveOffset = Math.floor(st / 12);
+  const komal = KOMAL_INDICES.has(idx);
+
+  const devBase = DEVANAGARI_LABELS[idx];
+  const devanagari = `${devBase}${komal ? "_" : ""}${octaveOffset > 0 ? "'" : octaveOffset < 0 ? "." : ""}`;
+
+  const latinBase = LATIN_SARGAM_LABELS[idx];
+  const latin = octaveOffset > 0 ? `${latinBase}'` : octaveOffset < 0 ? `.${latinBase}` : latinBase;
+
+  return {
+    devanagari,
+    latin,
+    western: midiToWestern(midi),
+  };
+}
+
+function buildLineWordTokens(
+  text: string,
+  lineStart: number,
+  lineEnd: number,
+  notes: Note[]
+): LyricWordToken[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+
+  const start = notes.length > 0 ? Math.min(lineStart, notes[0].start) : lineStart;
+  const end =
+    notes.length > 0
+      ? Math.max(lineEnd, notes[notes.length - 1].end)
+      : Math.max(lineEnd, start + 0.5);
+  const span = Math.max(0.1, end - start);
+
+  const totalChars = words.reduce((sum, w) => sum + w.length, 0) || 1;
+  let cursor = start;
+
+  return words.map((word) => {
+    const wordDuration = (word.length / totalChars) * span;
+    const token: LyricWordToken = {
+      text: word,
+      start: cursor,
+      end: cursor + wordDuration,
+    };
+    cursor += wordDuration;
+    return token;
+  });
+}
+
+// Defined at module scope so 60fps playback updates never remount buttons or cause hover jitter
+function Tooltip({
+  children,
+  label,
+  placement = "top",
+  align = "center",
+}: {
+  children: React.ReactElement;
+  label: string;
+  placement?: "top" | "bottom";
+  align?: "center" | "left" | "right";
+}) {
+  return (
+    <div
+      className={`tooltip-wrapper tooltip-${placement} tooltip-align-${align}`}
+      aria-label={label}
+    >
+      {children}
+      <div className="tooltip" role="tooltip">
+        {label}
+      </div>
+    </div>
+  );
 }
 
 export function App() {
-  const [mode, setMode] = useState<SourceMode>("backend");
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isSongsMenuOpen, setIsSongsMenuOpen] = useState(false);
+  const [isPlayerMenuOpen, setIsPlayerMenuOpen] = useState(false);
 
   // Backend state
   const [songsList, setSongsList] = useState<SongSummary[]>([]);
@@ -57,10 +162,6 @@ export function App() {
   const [jobStatus, setJobStatus] = useState<SongStatus | null>(null);
   const [uiError, setUiError] = useState<string | null>(null);
 
-  // Local offline files state
-  const [localAudioUrls, setLocalAudioUrls] = useState<Partial<Record<TrackName, string>>>({});
-  const localUrlsRef = useRef<Partial<Record<TrackName, string>>>({});
-
   // Active song & player state
   const [song, setSong] = useState<Song | null>(null);
   const [saHz, setSaHz] = useState<number>(261.63);
@@ -70,20 +171,35 @@ export function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
-  // Verification controls
+  // Display & loop controls
   const [showFullLine, setShowFullLine] = useState(false);
   const [showPitchCurve, setShowPitchCurve] = useState(true);
   const [loopNoteId, setLoopNoteId] = useState<string | null>(null);
 
-  // Canvas container sizing
-  const graphPaneRef = useRef<HTMLDivElement | null>(null);
-  const [paneSize, setPaneSize] = useState({ width: 1000, height: 560 });
+  // Timeline zoom, scroll & auto-follow state
+  const [pixelsPerSecond, setPixelsPerSecond] = useState(90);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [autoFollow, setAutoFollow] = useState(true);
+  const [isPanning, setIsPanning] = useState(false);
 
+  // Viewport & menu refs
+  const graphViewportRef = useRef<HTMLDivElement | null>(null);
+  const canvasWrapperRef = useRef<HTMLDivElement | null>(null);
+  const activeChipRef = useRef<HTMLButtonElement | null>(null);
+  const songsMenuRef = useRef<HTMLDivElement | null>(null);
+  const playerMenuRef = useRef<HTMLDivElement | null>(null);
+  const [viewportSize, setViewportSize] = useState({ width: 1200, height: 500 });
+
+  // Playback & interaction refs
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const hitBoxesRef = useRef<NoteHitBox[]>([]);
   const pendingSeekRef = useRef<{ time: number; resume: boolean } | null>(null);
+  const isDraggingSeekRef = useRef(false);
+  const isPanningRef = useRef(false);
+  const didDragPanRef = useRef(false);
+  const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
 
   const fetchSongsList = useCallback(async () => {
     try {
@@ -101,23 +217,39 @@ export function App() {
     fetchSongsList();
   }, [fetchSongsList]);
 
+  // Close Processed Songs notification menu when clicking outside
   useEffect(() => {
-    return () => {
-      for (const url of Object.values(localUrlsRef.current)) {
-        if (url) URL.revokeObjectURL(url);
+    if (!isSongsMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (songsMenuRef.current && !songsMenuRef.current.contains(e.target as Node)) {
+        setIsSongsMenuOpen(false);
       }
     };
-  }, []);
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [isSongsMenuOpen]);
 
-  // Track exact graph-pane inner dimensions (clientWidth/clientHeight) for >= 28px rows
+  // Close Small-Screen Player Hamburger menu when clicking outside
   useEffect(() => {
-    const el = graphPaneRef.current;
+    if (!isPlayerMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (playerMenuRef.current && !playerMenuRef.current.contains(e.target as Node)) {
+        setIsPlayerMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [isPlayerMenuOpen]);
+
+  // Measure graph viewport
+  useEffect(() => {
+    const el = graphViewportRef.current;
     if (!el) return;
     const updateSize = () => {
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (w > 0 && h > 0) {
-        setPaneSize({ width: w, height: h });
+        setViewportSize({ width: w, height: h });
       }
     };
     updateSize();
@@ -136,7 +268,6 @@ export function App() {
       const res = await fetch(`/api/songs/${encodeURIComponent(songId)}`);
       if (!res.ok) throw new Error(`Failed to load song (${res.status})`);
       const loaded: Song = await res.json();
-      setMode("backend");
       setSong(loaded);
       setSaHz(resolveDefaultSaHz(loaded));
       setTrack("original");
@@ -144,13 +275,15 @@ export function App() {
       setDuration(loaded.duration);
       setIsPlaying(false);
       setLoopNoteId(null);
-      setDrawerOpen(false);
+      setPixelsPerSecond(90);
+      setAutoFollow(true);
+      setIsSongsMenuOpen(false);
     } catch (err) {
       setUiError(err instanceof Error ? err.message : "Failed to load song");
     }
   }, []);
 
-  // Poll processing job status
+  // Poll backend processing status
   useEffect(() => {
     if (!activeJobId) return;
     let cancelled = false;
@@ -165,6 +298,7 @@ export function App() {
         if (st.status === "done") {
           window.clearInterval(timer);
           setActiveJobId(null);
+          setIsUploadModalOpen(false);
           await fetchSongsList();
           await loadBackendSong(st.id);
         } else if (st.status === "error") {
@@ -173,7 +307,7 @@ export function App() {
           setUiError(st.error || "Processing failed");
         }
       } catch {
-        // Keep polling on transient proxy errors
+        // Ignore transient proxy errors while polling
       }
     }, 500);
 
@@ -190,6 +324,7 @@ export function App() {
       return;
     }
     setUiError(null);
+    setIsUploading(true);
     const form = new FormData();
     form.append("audio", uploadFile);
     form.append("lyrics", uploadLyrics);
@@ -204,53 +339,20 @@ export function App() {
       const { id } = await res.json();
       setActiveJobId(id);
       setJobStatus({ id, status: "queued", stage: "queued", progress: 0, error: null });
+      setUploadFile(null);
+      setUploadTitle("");
+      setUploadLyrics("");
     } catch (err) {
       setUiError(err instanceof Error ? err.message : "Upload failed");
-    }
-  };
-
-  const handleLocalSongJson = async (file: File | undefined) => {
-    if (!file) return;
-    setUiError(null);
-    try {
-      const text = await file.text();
-      const parsed: Song = JSON.parse(text);
-      setMode("local");
-      setSong(parsed);
-      setSaHz(resolveDefaultSaHz(parsed));
-      setCurrentTime(0);
-      setDuration(parsed.duration);
-      setIsPlaying(false);
-      setLoopNoteId(null);
-      if (localUrlsRef.current.original) {
-        setDrawerOpen(false);
-      }
-    } catch (err) {
-      setUiError(err instanceof Error ? err.message : "Invalid song.json");
-    }
-  };
-
-  const handleLocalAudioFile = (targetTrack: TrackName, file: File | undefined) => {
-    if (!file) return;
-    const prevUrl = localUrlsRef.current[targetTrack];
-    if (prevUrl) URL.revokeObjectURL(prevUrl);
-    const url = URL.createObjectURL(file);
-    localUrlsRef.current = { ...localUrlsRef.current, [targetTrack]: url };
-    setLocalAudioUrls({ ...localUrlsRef.current });
-    setMode("local");
-    setTrack(targetTrack);
-    if (song && targetTrack === "original") {
-      setDrawerOpen(false);
+    } finally {
+      setIsUploading(false);
     }
   };
 
   const audioSrc = useMemo(() => {
     if (!song) return "";
-    if (mode === "local") {
-      return localAudioUrls[track] || localAudioUrls.original || "";
-    }
     return `/api/songs/${encodeURIComponent(song.id)}/audio?track=${track}`;
-  }, [song, mode, track, localAudioUrls]);
+  }, [song, track]);
 
   const pitchRange = useMemo(
     () => (song ? computePitchRange(song) : { minMidi: 57, maxMidi: 72 }),
@@ -258,27 +360,201 @@ export function App() {
   );
   const lineScreens = useMemo(() => (song ? buildLineScreens(song) : []), [song]);
 
-  const canvasHeight = useMemo(
-    () => computeCanvasHeight(paneSize.height, pitchRange.minMidi, pitchRange.maxMidi),
-    [paneSize.height, pitchRange.minMidi, pitchRange.maxMidi]
+  // Strip lyric text from screens passed to canvasRenderer so it never draws cut-off text inside the canvas
+  const canvasScreens = useMemo(
+    () => lineScreens.map((s) => ({ ...s, text: "" })),
+    [lineScreens]
   );
+
+  const plotWidth = Math.max(240, viewportSize.width - Y_AXIS_WIDTH * 2);
+  const plotHeight = Math.max(200, viewportSize.height);
+
+  const canvasHeight = useMemo(
+    () => computeCanvasHeight(plotHeight, pitchRange.minMidi, pitchRange.maxMidi),
+    [plotHeight, pitchRange.minMidi, pitchRange.maxMidi]
+  );
+
+  const virtualTimelineWidth = useMemo(() => {
+    if (!song) return plotWidth;
+    return Math.max(plotWidth, Math.ceil(song.duration * pixelsPerSecond));
+  }, [song, plotWidth, pixelsPerSecond]);
 
   const loopNote = useMemo(
     () => (song && loopNoteId ? song.notes.find((n) => n.id === loopNoteId) ?? null : null),
     [song, loopNoteId]
   );
 
+  const filteredSongs = useMemo(() => {
+    if (!searchQuery.trim()) return songsList;
+    const q = searchQuery.toLowerCase();
+    return songsList.filter((s) => s.title.toLowerCase().includes(q));
+  }, [songsList, searchQuery]);
+
+  const activeLineIndex = useMemo(() => {
+    if (!lineScreens.length) return 0;
+    const idx = lineScreens.findIndex((s) => currentTime >= s.start && currentTime < s.end);
+    return idx >= 0 ? idx : 0;
+  }, [lineScreens, currentTime]);
+
+  const activeScreen = lineScreens[activeLineIndex] ?? null;
+
+  const activeLineNotes = useMemo(() => {
+    if (!song || !activeScreen) return [];
+    return song.notes.filter(
+      (n) => n.hz > 0 && n.end >= activeScreen.start - 0.02 && n.start <= activeScreen.end + 0.02
+    );
+  }, [song, activeScreen]);
+
+  const currentActiveNote = useMemo(
+    () => (song ? findActiveNote(song.notes, currentTime) : null),
+    [song, currentTime]
+  );
+
+  const livePitchText = useMemo(() => {
+    if (!song || !currentActiveNote || currentActiveNote.hz <= 0) return "—";
+    const midi = Math.round(hzToFractionalMidi(currentActiveNote.hz));
+    return `${WEST[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1} · ${currentActiveNote.hz.toFixed(1)} Hz`;
+  }, [song, currentActiveNote]);
+
+  const selectedSaPc = useMemo(() => {
+    const currentMidi = Math.round(hzToFractionalMidi(saHz));
+    return ((currentMidi % 12) + 12) % 12;
+  }, [saHz]);
+
+  const autoSaPc = useMemo(() => {
+    if (!song) return -1;
+    return ((Math.round(hzToFractionalMidi(resolveDefaultSaHz(song))) % 12) + 12) % 12;
+  }, [song]);
+
+  const lineWordTokens = useMemo(() => {
+    if (!activeScreen?.text) return [];
+    return buildLineWordTokens(
+      activeScreen.text,
+      activeScreen.start,
+      activeScreen.end,
+      activeLineNotes
+    );
+  }, [activeScreen, activeLineNotes]);
+
+  const activeWordIndex = useMemo(() => {
+    if (!lineWordTokens.length) return -1;
+    const idx = lineWordTokens.findIndex((w) => currentTime >= w.start && currentTime <= w.end);
+    if (idx !== -1) return idx;
+    return currentTime < lineWordTokens[0].start ? 0 : lineWordTokens.length - 1;
+  }, [lineWordTokens, currentTime]);
+
+  // Pair each lyric word token with the exact Sargam notes sung during that word
+  const wordNoteGroups = useMemo<WordNoteGroup[]>(() => {
+    if (!activeScreen) return [];
+    if (lineWordTokens.length === 0) {
+      return [
+        {
+          token: {
+            text: `Line ${activeLineIndex + 1}`,
+            start: activeScreen.start,
+            end: activeScreen.end,
+          },
+          notes: activeLineNotes,
+        },
+      ];
+    }
+
+    const groups: WordNoteGroup[] = lineWordTokens.map((token) => ({
+      token,
+      notes: [],
+    }));
+
+    for (const note of activeLineNotes) {
+      const noteMid = (note.start + note.end) / 2;
+      let targetIdx = groups.findIndex(
+        (g) => noteMid >= g.token.start && noteMid <= g.token.end
+      );
+
+      if (targetIdx === -1) {
+        let bestDist = Infinity;
+        groups.forEach((g, idx) => {
+          const wordMid = (g.token.start + g.token.end) / 2;
+          const dist = Math.abs(noteMid - wordMid);
+          if (dist < bestDist) {
+            bestDist = dist;
+            targetIdx = idx;
+          }
+        });
+      }
+
+      if (targetIdx >= 0) {
+        groups[targetIdx].notes.push(note);
+      }
+    }
+
+    return groups;
+  }, [activeScreen, activeLineIndex, lineWordTokens, activeLineNotes]);
+
+  // Center the song's median pitch vertically when a song loads
+  const centerVerticalPitch = useCallback(() => {
+    const wrapper = canvasWrapperRef.current;
+    if (!wrapper || !song) return;
+    const pitchedMidis = song.notes
+      .filter((n) => n.hz > 0)
+      .map((n) => Math.round(hzToFractionalMidi(n.hz)))
+      .sort((a, b) => a - b);
+
+    if (pitchedMidis.length === 0) {
+      wrapper.scrollTop = 0;
+      setScrollTop(0);
+      return;
+    }
+    const medianMidi = pitchedMidis[Math.floor(pitchedMidis.length / 2)];
+    const medianY = AXIS_TOP_PAD + (pitchRange.maxMidi - medianMidi) * ROW_HEIGHT + ROW_HEIGHT / 2;
+    const targetTop = Math.max(0, Math.min(canvasHeight - plotHeight, medianY - plotHeight / 2));
+    wrapper.scrollTop = targetTop;
+    setScrollTop(targetTop);
+  }, [song, pitchRange.maxMidi, canvasHeight, plotHeight]);
+
+  useEffect(() => {
+    if (!song) return;
+    const wrapper = canvasWrapperRef.current;
+    if (wrapper) wrapper.scrollLeft = 0;
+    centerVerticalPitch();
+  }, [song, centerVerticalPitch]);
+
+  // Smoothly auto-center active phrase vertically when line changes
+  useEffect(() => {
+    const wrapper = canvasWrapperRef.current;
+    if (!wrapper || !song || !autoFollow || activeLineNotes.length === 0) return;
+
+    const midis = activeLineNotes
+      .map((n) => Math.round(hzToFractionalMidi(n.hz)))
+      .sort((a, b) => a - b);
+    const medianMidi = midis[Math.floor(midis.length / 2)];
+    const medianY = AXIS_TOP_PAD + (pitchRange.maxMidi - medianMidi) * ROW_HEIGHT + ROW_HEIGHT / 2;
+    const maxScroll = Math.max(0, canvasHeight - plotHeight);
+    const targetTop = Math.max(0, Math.min(maxScroll, medianY - plotHeight * 0.48));
+
+    wrapper.scrollTo({ top: targetTop, behavior: "smooth" });
+  }, [activeLineIndex, song, autoFollow, activeLineNotes, pitchRange.maxMidi, canvasHeight, plotHeight]);
+
+  // Auto-scroll active Sargam node pill into center of bottom strip
+  useEffect(() => {
+    activeChipRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [currentActiveNote?.id]);
+
   const drawFrame = useCallback(
     (timeOverride?: number) => {
       const canvas = canvasRef.current;
       const audio = audioRef.current;
+      const wrapper = canvasWrapperRef.current;
       if (!canvas || !song) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
       const dpr = window.devicePixelRatio || 1;
-      const logicalW = Math.max(320, paneSize.width);
-      const logicalH = Math.max(240, canvasHeight);
+      const logicalW = plotWidth;
+      const logicalH = plotHeight;
       const targetW = Math.round(logicalW * dpr);
       const targetH = Math.round(logicalH * dpr);
 
@@ -288,12 +564,15 @@ export function App() {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+      const curScrollLeft = wrapper?.scrollLeft ?? 0;
+      const curScrollTop = wrapper?.scrollTop ?? 0;
       const t = timeOverride ?? audio?.currentTime ?? currentTime;
-      const telemetry = renderVisualizerFrame(ctx, {
+
+      const frameArgs = {
         width: logicalW,
         height: logicalH,
         song,
-        screens: lineScreens,
+        screens: canvasScreens,
         minMidi: pitchRange.minMidi,
         maxMidi: pitchRange.maxMidi,
         saHz,
@@ -301,7 +580,18 @@ export function App() {
         showFullLine,
         showPitchCurve,
         loopNoteId,
-      });
+        pixelsPerSecond,
+        scrollLeft: curScrollLeft,
+        scrollTop: curScrollTop,
+        panTime: curScrollLeft / pixelsPerSecond,
+        panPitch: curScrollTop / ROW_HEIGHT,
+      } as Parameters<typeof renderVisualizerFrame>[1];
+
+      const telemetry = renderVisualizerFrame(ctx, frameArgs);
+
+      // Clear top header strip completely so no blue bar or cut-off text appears inside the canvas
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, logicalW, Math.max(0, AXIS_TOP_PAD - 6));
 
       hitBoxesRef.current = telemetry.noteHitBoxes;
       const { noteHitBoxes: _ignore, ...telemetrySummary } = telemetry;
@@ -322,15 +612,16 @@ export function App() {
     },
     [
       song,
-      paneSize.width,
-      canvasHeight,
-      lineScreens,
+      plotWidth,
+      plotHeight,
+      canvasScreens,
       pitchRange,
       saHz,
       currentTime,
       showFullLine,
       showPitchCurve,
       loopNoteId,
+      pixelsPerSecond,
     ]
   );
 
@@ -344,7 +635,7 @@ export function App() {
     drawFrame();
   }, [drawFrame]);
 
-  // Continuous requestAnimationFrame loop (handles note-loop wrap + canvas sync)
+  // Continuous 60fps playback animation loop
   useEffect(() => {
     if (!isPlaying) {
       if (rafRef.current !== null) {
@@ -362,6 +653,14 @@ export function App() {
         }
         const t = audio.currentTime;
         setCurrentTime(t);
+
+        if (autoFollow && song) {
+          const wrapper = canvasWrapperRef.current;
+          if (wrapper) {
+            const targetScrollLeft = Math.max(0, t * pixelsPerSecond - plotWidth * 0.35);
+            wrapper.scrollLeft = targetScrollLeft;
+          }
+        }
         drawFrame(t);
       }
       rafRef.current = requestAnimationFrame(tick);
@@ -374,7 +673,7 @@ export function App() {
         rafRef.current = null;
       }
     };
-  }, [isPlaying, loopNote, drawFrame]);
+  }, [isPlaying, loopNote, drawFrame, autoFollow, plotWidth, pixelsPerSecond, song]);
 
   const togglePlay = useCallback(async () => {
     const audio = audioRef.current;
@@ -399,14 +698,28 @@ export function App() {
   const handleSeek = useCallback(
     (newTime: number) => {
       const audio = audioRef.current;
-      setCurrentTime(newTime);
+      const clampedTime = Math.max(0, Math.min(newTime, song?.duration || newTime));
+      setCurrentTime(clampedTime);
       if (audio) {
-        audio.currentTime = newTime;
-        drawFrame(newTime);
+        audio.currentTime = clampedTime;
       }
+      const wrapper = canvasWrapperRef.current;
+      if (wrapper && song) {
+        wrapper.scrollLeft = Math.max(0, clampedTime * pixelsPerSecond - plotWidth * 0.35);
+      }
+      drawFrame(clampedTime);
     },
-    [drawFrame]
+    [drawFrame, song, pixelsPerSecond, plotWidth]
   );
+
+  const handleSeekStart = useCallback(() => {
+    isDraggingSeekRef.current = true;
+    setAutoFollow(false);
+  }, []);
+
+  const handleSeekEnd = useCallback(() => {
+    isDraggingSeekRef.current = false;
+  }, []);
 
   const jumpToNote = useCallback(
     (note: Note | null, enableLoop = false) => {
@@ -436,12 +749,132 @@ export function App() {
     [song, currentTime, loopNoteId, jumpToNote]
   );
 
-  // Keyboard shortcuts: Space = play/pause, Left/Right = prev/next note, Escape = clear loop
+  const clearLoop = useCallback(() => {
+    setLoopNoteId(null);
+  }, []);
+
+  const zoomIn = useCallback(() => {
+    setPixelsPerSecond((prev) => Math.min(prev * 1.35, 320));
+  }, []);
+
+  const zoomOut = useCallback(() => {
+    setPixelsPerSecond((prev) => Math.max(prev / 1.35, 25));
+  }, []);
+
+  const resetZoom = useCallback(() => {
+    setPixelsPerSecond(90);
+    setAutoFollow(true);
+    centerVerticalPitch();
+  }, [centerVerticalPitch]);
+
+  // Non-passive native wheel listener for cursor-anchored zoom and horizontal Shift+Wheel
+  useEffect(() => {
+    const wrapper = canvasWrapperRef.current;
+    if (!wrapper || !song) return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const rect = wrapper.getBoundingClientRect();
+        const pointerX = Math.max(0, Math.min(plotWidth, e.clientX - rect.left));
+        const anchorTime = (wrapper.scrollLeft + pointerX) / pixelsPerSecond;
+        const factor = e.deltaY > 0 ? 0.9 : 1.1;
+        const nextPPS = Math.max(25, Math.min(320, pixelsPerSecond * factor));
+
+        setPixelsPerSecond(nextPPS);
+        setAutoFollow(false);
+        requestAnimationFrame(() => {
+          wrapper.scrollLeft = Math.max(0, anchorTime * nextPPS - pointerX);
+          drawFrame();
+        });
+        return;
+      }
+
+      if (e.shiftKey && Math.abs(e.deltaY) > 0 && e.deltaX === 0) {
+        e.preventDefault();
+        wrapper.scrollLeft += e.deltaY;
+        setAutoFollow(false);
+      } else if (Math.abs(e.deltaX) > 2) {
+        setAutoFollow(false);
+      }
+    };
+
+    wrapper.addEventListener("wheel", onWheel, { passive: false });
+    return () => wrapper.removeEventListener("wheel", onWheel);
+  }, [song, pixelsPerSecond, plotWidth, drawFrame]);
+
+  // Click-and-drag 2D panning on canvas background
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent<HTMLCanvasElement>) => {
+      const wrapper = canvasWrapperRef.current;
+      if (!song || !wrapper) return;
+      if (e.button === 0 || e.button === 1) {
+        panStartRef.current = {
+          x: e.clientX,
+          y: e.clientY,
+          scrollLeft: wrapper.scrollLeft,
+          scrollTop: wrapper.scrollTop,
+        };
+        isPanningRef.current = true;
+        didDragPanRef.current = false;
+      }
+    },
+    [song]
+  );
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLCanvasElement>) => {
+      const wrapper = canvasWrapperRef.current;
+      if (!isPanningRef.current || !panStartRef.current || !wrapper) return;
+      const dx = e.clientX - panStartRef.current.x;
+      const dy = e.clientY - panStartRef.current.y;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        didDragPanRef.current = true;
+        setIsPanning(true);
+        setAutoFollow(false);
+      }
+      if (didDragPanRef.current) {
+        wrapper.scrollLeft = panStartRef.current.scrollLeft - dx;
+        wrapper.scrollTop = panStartRef.current.scrollTop - dy;
+      }
+    },
+    []
+  );
+
+  const handleMouseUp = useCallback(() => {
+    isPanningRef.current = false;
+    panStartRef.current = null;
+    setIsPanning(false);
+  }, []);
+
+  const handleCanvasScroll = useCallback(() => {
+    const wrapper = canvasWrapperRef.current;
+    if (!wrapper) return;
+    setScrollTop(wrapper.scrollTop);
+    drawFrame();
+  }, [drawFrame]);
+
+  // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.code === "Escape") {
+        if (isUploadModalOpen || isSongsMenuOpen || isPlayerMenuOpen) {
+          e.preventDefault();
+          setIsUploadModalOpen(false);
+          setIsSongsMenuOpen(false);
+          setIsPlayerMenuOpen(false);
+          return;
+        }
+        e.preventDefault();
+        clearLoop();
+        return;
+      }
+
+      if (isUploadModalOpen) return;
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -452,46 +885,73 @@ export function App() {
       } else if (e.code === "ArrowRight") {
         e.preventDefault();
         handleStepNote(1);
-      } else if (e.code === "Escape") {
-        setLoopNoteId(null);
+      } else if (e.code === "KeyF") {
+        e.preventDefault();
+        setAutoFollow((v) => !v);
+      } else if (e.code === "KeyR") {
+        e.preventDefault();
+        resetZoom();
+      } else if ((e.code === "Equal" || e.code === "NumpadAdd") && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        zoomIn();
+      } else if ((e.code === "Minus" || e.code === "NumpadSubtract") && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        zoomOut();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [togglePlay, handleStepNote]);
+  }, [
+    isUploadModalOpen,
+    isSongsMenuOpen,
+    isPlayerMenuOpen,
+    togglePlay,
+    handleStepNote,
+    clearLoop,
+    resetZoom,
+    zoomIn,
+    zoomOut,
+  ]);
 
-  const handleCanvasClick = async (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const hit = hitBoxesRef.current.find(
-      (b) => x >= b.x - 2 && x <= b.x + b.w + 2 && y >= b.y - 4 && y <= b.y + b.h + 4
-    );
-    if (!hit) {
-      setLoopNoteId(null);
-      return;
-    }
-
-    if (loopNoteId === hit.note.id) {
-      setLoopNoteId(null);
-      return;
-    }
-
-    setLoopNoteId(hit.note.id);
-    handleSeek(hit.note.start);
-    const audio = audioRef.current;
-    if (audio && audioSrc && audio.paused) {
-      try {
-        await audio.play();
-        setIsPlaying(true);
-      } catch {
-        // Allow looping selection even if autoplay blocked
+  const handleCanvasClick = useCallback(
+    async (e: React.MouseEvent<HTMLCanvasElement>) => {
+      if (didDragPanRef.current) {
+        didDragPanRef.current = false;
+        return;
       }
-    }
-  };
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      const hit = hitBoxesRef.current.find(
+        (b) => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 6 && y <= b.y + b.h + 6
+      );
+      if (!hit) {
+        setLoopNoteId(null);
+        return;
+      }
+
+      if (loopNoteId === hit.note.id) {
+        setLoopNoteId(null);
+        return;
+      }
+
+      setLoopNoteId(hit.note.id);
+      handleSeek(hit.note.start);
+      const audio = audioRef.current;
+      if (audio && audioSrc && audio.paused) {
+        try {
+          await audio.play();
+          setIsPlaying(true);
+        } catch {
+          // Allow loop selection even if autoplay blocked
+        }
+      }
+    },
+    [loopNoteId, handleSeek, audioSrc]
+  );
 
   const handleTrackSwitch = (nextTrack: TrackName) => {
     const audio = audioRef.current;
@@ -504,7 +964,7 @@ export function App() {
   const handleSaChange = async (newSaHz: number) => {
     if (!Number.isFinite(newSaHz) || newSaHz <= 0) return;
     setSaHz(newSaHz);
-    if (mode === "backend" && song) {
+    if (song) {
       try {
         await fetch(`/api/songs/${encodeURIComponent(song.id)}`, {
           method: "PATCH",
@@ -517,272 +977,589 @@ export function App() {
     }
   };
 
+  const handleSaSelectChange = (pcValue: string) => {
+    const pc = parseInt(pcValue, 10);
+    if (!Number.isFinite(pc)) return;
+    const detectedSaHz = song ? resolveDefaultSaHz(song) : saHz;
+    const detectedFracMidi = hzToFractionalMidi(detectedSaHz);
+    const detectedMidi = Math.round(detectedFracMidi);
+    const tuningOffsetSt = detectedFracMidi - detectedMidi;
+    const targetMidi = Math.round((detectedMidi - pc) / 12) * 12 + pc;
+    const nextHz = Number((440 * Math.pow(2, (targetMidi + tuningOffsetSt - 69) / 12)).toFixed(2));
+    handleSaChange(nextHz);
+  };
+
+  const handleChipClick = useCallback(
+    (note: Note, e: React.MouseEvent<HTMLButtonElement>) => {
+      if (e.shiftKey || loopNoteId === note.id) {
+        setLoopNoteId((prev) => (prev === note.id ? null : note.id));
+      }
+      handleSeek(note.start);
+    },
+    [loopNoteId, handleSeek]
+  );
+
   return (
-    <div className="app-viewport">
-      {/* Top Bar */}
-      <header className="top-bar">
+    <div className="app-shell">
+      {/* Top Navbar */}
+      <header className="top-bar" role="banner">
         <div className="top-left">
-          <button
-            type="button"
-            className={`btn ${drawerOpen ? "active" : ""}`}
-            onClick={() => setDrawerOpen((v) => !v)}
-            data-testid="drawer-toggle"
-          >
-            {drawerOpen ? "✕ Close Drawer" : "☰ Songs & Upload"}
-          </button>
           <span className="brand-title">Sargam Visualizer</span>
-          {song && <span className="song-badge">{song.title}</span>}
         </div>
 
         <div className="top-right">
-          <span className="shortcut-hint">
-            Space: Play/Pause · ←/→: Prev/Next Note · Click note: Loop
-          </span>
-          <button
-            type="button"
-            className={`toggle-pill ${showFullLine ? "active" : ""}`}
-            onClick={() => setShowFullLine((v) => !v)}
-            data-testid="toggle-full-line"
+          {/* Navbar Search Input */}
+          <div className="navbar-search">
+            <svg
+              className="navbar-search-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              className="navbar-search-input"
+              placeholder="Search songs..."
+              value={searchQuery}
+              onFocus={() => setIsSongsMenuOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (!isSongsMenuOpen) setIsSongsMenuOpen(true);
+              }}
+              aria-label="Search songs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="navbar-search-clear"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          {/* Processed Songs Notification Menu Button */}
+          <div className="navbar-songs-anchor" ref={songsMenuRef}>
+            <Tooltip label="Processed Songs" placement="bottom" align="right">
+              <button
+                type="button"
+                className={`nav-icon-btn ${isSongsMenuOpen ? "active" : ""}`}
+                onClick={() => setIsSongsMenuOpen((v) => !v)}
+                aria-label="Processed Songs"
+                aria-expanded={isSongsMenuOpen}
+                aria-haspopup="dialog"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+                {songsList.length > 0 && (
+                  <span className="nav-badge">{songsList.length}</span>
+                )}
+              </button>
+            </Tooltip>
+
+            {isSongsMenuOpen && (
+              <div
+                className="songs-popover-menu"
+                role="dialog"
+                aria-label="Processed songs list"
+              >
+                <div className="songs-popover-header">
+                  <span className="songs-popover-title">Processed Songs</span>
+                  <span className="songs-popover-count">
+                    {filteredSongs.length} {filteredSongs.length === 1 ? "song" : "songs"}
+                  </span>
+                </div>
+
+                <div className="songs-popover-list" role="listbox">
+                  {filteredSongs.length === 0 ? (
+                    <div className="songs-popover-empty">
+                      {searchQuery.trim()
+                        ? `No songs matching "${searchQuery}".`
+                        : "No processed songs yet. Click Upload to add one."}
+                    </div>
+                  ) : (
+                    filteredSongs.map((item: SongSummary) => {
+                      const isSelected = song?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          className={`popover-song-item ${isSelected ? "active" : ""}`}
+                          onClick={() => item.status === "done" && loadBackendSong(item.id)}
+                          disabled={item.status !== "done"}
+                        >
+                          <div className="popover-song-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                              <path d="M9 18V5l12-2v13" />
+                              <circle cx="6" cy="18" r="3" />
+                              <circle cx="18" cy="16" r="3" />
+                            </svg>
+                          </div>
+                          <div className="popover-song-info">
+                            <span className="popover-song-title">{item.title}</span>
+                            <span className="popover-song-meta">
+                              {item.status === "done" ? `${item.duration.toFixed(1)}s` : item.status}
+                            </span>
+                          </div>
+                          <span className="popover-song-duration">
+                            {item.status === "done" ? formatTimeShort(item.duration) : ""}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Green Upload Button */}
+          <Tooltip
+            label={activeJobId ? `Processing (${jobStatus?.progress ?? 0}%)...` : "Upload Music"}
+            placement="bottom"
+            align="right"
           >
-            {showFullLine ? "✓ Show full line" : "Show full line"}
-          </button>
-          <button
-            type="button"
-            className={`toggle-pill ${showPitchCurve ? "active" : ""}`}
-            onClick={() => setShowPitchCurve((v) => !v)}
-            data-testid="toggle-pitch-curve"
-          >
-            {showPitchCurve ? "✓ Pitch curve" : "Pitch curve"}
-          </button>
+            <button
+              type="button"
+              className={`nav-upload-btn ${activeJobId ? "is-processing" : ""}`}
+              onClick={() => {
+                setUiError(null);
+                setIsUploadModalOpen(true);
+              }}
+              aria-label="Upload Music"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>{activeJobId ? `${jobStatus?.progress ?? 0}%` : "Upload"}</span>
+            </button>
+          </Tooltip>
         </div>
       </header>
 
-      {/* Main Workspace */}
-      <div className="workspace">
-        {drawerOpen && (
-          <>
-            <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />
-            <aside className="side-drawer" data-testid="side-drawer">
-              <div className="drawer-header">
-                <strong style={{ fontSize: "0.95rem" }}>Songs & Upload</strong>
-                <button type="button" className="btn" onClick={() => setDrawerOpen(false)}>
-                  ✕
-                </button>
-              </div>
-
-              <div className="tabs">
-                <button
-                  type="button"
-                  className={`btn ${mode === "backend" ? "active" : ""}`}
-                  onClick={() => setMode("backend")}
-                >
-                  Backend API
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${mode === "local" ? "active" : ""}`}
-                  onClick={() => setMode("local")}
-                >
-                  Local Files
-                </button>
-              </div>
-
-              {mode === "backend" ? (
+      {/* Main Content (Full-Width Visualizer) */}
+      <div className="main-content" role="main">
+        <section className="visualizer-panel" aria-label="Pitch Visualizer">
+          <div className="visualizer-header">
+            <div className="visualizer-title">
+              {song ? (
                 <>
-                  <form onSubmit={handleUpload}>
-                    <div className="form-group">
-                      <label htmlFor="audio-upload">Audio (MP3 or WAV)</label>
-                      <input
-                        id="audio-upload"
-                        type="file"
-                        accept=".mp3,.wav,audio/*"
-                        onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="song-title">Title (optional)</label>
-                      <input
-                        id="song-title"
-                        type="text"
-                        placeholder="My song"
-                        value={uploadTitle}
-                        onChange={(e) => setUploadTitle(e.target.value)}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="song-lyrics">Lyrics (one line per sung line)</label>
-                      <textarea
-                        id="song-lyrics"
-                        placeholder="Paste lyrics here..."
-                        value={uploadLyrics}
-                        onChange={(e) => setUploadLyrics(e.target.value)}
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      className="btn gold"
-                      style={{ width: "100%" }}
-                      disabled={!backendAvailable || activeJobId !== null}
-                    >
-                      {activeJobId ? "Processing..." : "Upload & Analyze"}
-                    </button>
-                  </form>
-
-                  {jobStatus && jobStatus.status !== "done" && (
-                    <div className="status-box" data-testid="job-status">
-                      <div>
-                        Stage: <strong>{jobStatus.stage}</strong> ({jobStatus.progress}%)
-                      </div>
-                      <div className="progress-track">
-                        <div
-                          className="progress-fill"
-                          style={{ width: `${jobStatus.progress}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div>
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        marginBottom: 6,
-                      }}
-                    >
-                      <span className="hud-label">
-                        Processed Songs {!backendAvailable && "(API offline)"}
+                  <span className="song-title-display">{song.title}</span>
+                  {lineScreens.length > 0 && (
+                    <Tooltip label="Current line / phrase" placement="bottom">
+                      <span className="current-phrase">
+                        Line {activeLineIndex + 1} / {lineScreens.length}
                       </span>
-                      <button type="button" className="btn" onClick={fetchSongsList}>
-                        Refresh
-                      </button>
-                    </div>
-                    <div className="song-list">
-                      {songsList.length === 0 ? (
-                        <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
-                          No processed songs yet.
-                        </div>
-                      ) : (
-                        songsList.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className={`song-item ${song?.id === item.id ? "active" : ""}`}
-                            onClick={() => item.status === "done" && loadBackendSong(item.id)}
-                          >
-                            <span>{item.title}</span>
-                            <span style={{ fontSize: "0.75rem", color: "#94a3b8" }}>
-                              {item.status === "done" ? `${item.duration.toFixed(1)}s` : item.status}
-                            </span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
+                    </Tooltip>
+                  )}
                 </>
               ) : (
-                <div>
-                  <div className="form-group">
-                    <label htmlFor="local-song-json">song.json</label>
-                    <input
-                      id="local-song-json"
-                      type="file"
-                      accept=".json,application/json"
-                      onChange={(e) => handleLocalSongJson(e.target.files?.[0])}
-                    />
+                <span className="song-title-display" style={{ color: "var(--text-muted)" }}>
+                  No song loaded
+                </span>
+              )}
+            </div>
+
+            <div className="visualizer-actions">
+              <Tooltip label={`Show full line (${showFullLine ? "On" : "Off"})`} placement="bottom">
+                <button
+                  type="button"
+                  className={`filter-chip ${showFullLine ? "active" : ""}`}
+                  onClick={() => setShowFullLine((v) => !v)}
+                  data-testid="toggle-full-line"
+                >
+                  Show full line
+                </button>
+              </Tooltip>
+
+              <Tooltip label={`Pitch curve (${showPitchCurve ? "On" : "Off"})`} placement="bottom">
+                <button
+                  type="button"
+                  className={`filter-chip ${showPitchCurve ? "active gold" : ""}`}
+                  onClick={() => setShowPitchCurve((v) => !v)}
+                  data-testid="toggle-pitch-curve"
+                >
+                  Pitch curve
+                </button>
+              </Tooltip>
+
+              <span className="toolbar-divider" aria-hidden="true" />
+
+              <Tooltip label="Zoom Out (Ctrl/Cmd + -)" placement="bottom">
+                <button type="button" className="zoom-btn" onClick={zoomOut} aria-label="Zoom Out">
+                  −
+                </button>
+              </Tooltip>
+              <Tooltip label="Zoom In (Ctrl/Cmd + =)" placement="bottom">
+                <button type="button" className="zoom-btn" onClick={zoomIn} aria-label="Zoom In">
+                  +
+                </button>
+              </Tooltip>
+              <Tooltip label="Reset View (R)" placement="bottom" align="right">
+                <button type="button" className="zoom-btn" onClick={resetZoom} aria-label="Reset View">
+                  ⟲
+                </button>
+              </Tooltip>
+              <Tooltip
+                label={`Auto-follow playhead ${autoFollow ? "(ON — F)" : "(OFF — F)"}`}
+                placement="bottom"
+                align="right"
+              >
+                <button
+                  type="button"
+                  className={`view-toggle ${autoFollow ? "active" : ""}`}
+                  onClick={() => setAutoFollow((v) => !v)}
+                  aria-label="Toggle Auto-follow"
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 6v6l4 2" />
+                  </svg>
+                </button>
+              </Tooltip>
+
+              <Tooltip label="Full screen (Esc to exit)" placement="bottom" align="right">
+                <button
+                  type="button"
+                  className="view-toggle"
+                  aria-label="Toggle full screen"
+                  onClick={() => {
+                    if (document.fullscreenElement) document.exitFullscreen();
+                    else document.documentElement.requestFullscreen();
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path className="fs-enter" d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" />
+                    <path className="fs-exit" d="M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3" />
+                  </svg>
+                </button>
+              </Tooltip>
+            </div>
+          </div>
+
+          {/* Graph Viewport */}
+          <div className="graph-viewport" ref={graphViewportRef}>
+            {song ? (
+              <>
+                {/* Left Y-Axis (Devanagari Sargam) */}
+                <div
+                  className="y-axis-left"
+                  aria-hidden="true"
+                  id="y-axis-left"
+                  style={{ bottom: 0, width: Y_AXIS_WIDTH, padding: 0 }}
+                >
+                  <div
+                    className="y-axis-track"
+                    style={{
+                      paddingTop: AXIS_TOP_PAD,
+                      paddingBottom: AXIS_BOTTOM_PAD,
+                      transform: `translateY(${-scrollTop}px)`,
+                    }}
+                  >
+                    {Array.from({ length: pitchRange.maxMidi - pitchRange.minMidi + 1 }, (_, i) => {
+                      const midi = pitchRange.maxMidi - i;
+                      const saMidi = Math.round(hzToFractionalMidi(saHz));
+                      const st = midi - saMidi;
+                      const idx = ((st % 12) + 12) % 12;
+                      const octaveOffset = Math.floor(st / 12);
+                      const komal = KOMAL_INDICES.has(idx);
+                      const devanagari = DEVANAGARI_LABELS[idx];
+                      const isActive = song.notes.some(
+                        (n) =>
+                          n.hz > 0 &&
+                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
+                          currentTime >= n.start &&
+                          currentTime <= n.end
+                      );
+                      const isPitched = song.notes.some(
+                        (n) =>
+                          n.hz > 0 &&
+                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
+                          n.start <= currentTime
+                      );
+                      return (
+                        <div
+                          key={midi}
+                          className={`y-axis-label ${isActive ? "active" : ""} ${isPitched ? "pitched" : ""}`}
+                          style={{ height: ROW_HEIGHT, justifyContent: "center" }}
+                        >
+                          <span className="devanagari" style={{ fontSize: 14 }}>
+                            {devanagari}
+                            {komal ? "_" : ""}
+                            {octaveOffset > 0 ? "'" : octaveOffset < 0 ? "." : ""}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="form-group">
-                    <label htmlFor="local-original">Original Audio (WAV/MP3)</label>
-                    <input
-                      id="local-original"
-                      type="file"
-                      accept="audio/*,.wav,.mp3"
-                      onChange={(e) => handleLocalAudioFile("original", e.target.files?.[0])}
-                    />
+                </div>
+
+                {/* Right Y-Axis (Western Notes) */}
+                <div
+                  className="y-axis-right"
+                  aria-hidden="true"
+                  id="y-axis-right"
+                  style={{ bottom: 0, width: Y_AXIS_WIDTH, padding: 0 }}
+                >
+                  <div
+                    className="y-axis-track"
+                    style={{
+                      paddingTop: AXIS_TOP_PAD,
+                      paddingBottom: AXIS_BOTTOM_PAD,
+                      transform: `translateY(${-scrollTop}px)`,
+                    }}
+                  >
+                    {Array.from({ length: pitchRange.maxMidi - pitchRange.minMidi + 1 }, (_, i) => {
+                      const midi = pitchRange.maxMidi - i;
+                      const label = midiToWestern(midi);
+                      const isActive = song.notes.some(
+                        (n) =>
+                          n.hz > 0 &&
+                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
+                          currentTime >= n.start &&
+                          currentTime <= n.end
+                      );
+                      const isPitched = song.notes.some(
+                        (n) =>
+                          n.hz > 0 &&
+                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
+                          n.start <= currentTime
+                      );
+                      return (
+                        <div
+                          key={midi}
+                          className={`y-axis-label ${isActive ? "active" : ""} ${isPitched ? "pitched" : ""}`}
+                          style={{ height: ROW_HEIGHT, justifyContent: "center" }}
+                        >
+                          <span className="western" style={{ fontSize: 12 }}>
+                            {label}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="form-group">
-                    <label htmlFor="local-vocals">Vocals Stem (optional)</label>
-                    <input
-                      id="local-vocals"
-                      type="file"
-                      accept="audio/*,.wav,.mp3"
-                      onChange={(e) => handleLocalAudioFile("vocals", e.target.files?.[0])}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor="local-inst">Instrumental Stem (optional)</label>
-                    <input
-                      id="local-inst"
-                      type="file"
-                      accept="audio/*,.wav,.mp3"
-                      onChange={(e) => handleLocalAudioFile("instrumental", e.target.files?.[0])}
+                </div>
+
+                {/* Scrollable Plot Area strictly between Left & Right Y-Axes */}
+                <div
+                  className="graph-canvas-wrapper"
+                  ref={canvasWrapperRef}
+                  onScroll={handleCanvasScroll}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    left: Y_AXIS_WIDTH,
+                    right: Y_AXIS_WIDTH,
+                    overflowX: "auto",
+                    overflowY: "auto",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${virtualTimelineWidth}px`,
+                      height: `${canvasHeight}px`,
+                      position: "relative",
+                    }}
+                  >
+                    <canvas
+                      ref={canvasRef}
+                      style={{
+                        width: `${plotWidth}px`,
+                        height: `${plotHeight}px`,
+                        position: "sticky",
+                        top: 0,
+                        left: 0,
+                      }}
+                      onClick={handleCanvasClick}
+                      onMouseDown={handleMouseDown}
+                      onMouseMove={handleMouseMove}
+                      onMouseUp={handleMouseUp}
+                      onMouseLeave={handleMouseUp}
+                      onMouseDownCapture={(e) => e.button === 1 && e.preventDefault()}
+                      data-testid="sargam-canvas"
+                      className={`graph-canvas ${isPanning ? "panning" : ""}`}
+                      tabIndex={0}
+                      aria-label="Sargam pitch timeline"
                     />
                   </div>
                 </div>
-              )}
+              </>
+            ) : (
+              <div className="empty-graph">
+                <h2>Select or Upload a Song</h2>
+                <p>
+                  Choose a processed song from the music menu in the top bar or click{" "}
+                  <strong>Upload</strong> to analyze new audio and lyrics.
+                </p>
+                <div style={{ display: "flex", gap: 10 }}>
+                  {songsList.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => setIsSongsMenuOpen(true)}
+                    >
+                      Browse Processed Songs ({songsList.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn green"
+                    onClick={() => setIsUploadModalOpen(true)}
+                  >
+                    Upload New Song
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
-              {uiError && <div className="error-text">{uiError}</div>}
-            </aside>
-          </>
-        )}
+          {/* Bottom Strip: Centered Lyrics Directly Aligned Above Corresponding Sargam Notes */}
+          {song && activeScreen && (
+            <div className="sargam-bottom-strip" aria-live="polite">
+              <div className="strip-top-meta">
+                <span className="strip-meta-badge">
+                  {activeLineNotes.length} swaras • Sa ={" "}
+                  {midiToWestern(Math.round(hzToFractionalMidi(saHz)))} ({Math.round(saHz)} Hz)
+                </span>
+              </div>
 
-        {/* Main Graph Viewport (>= 80% of screen width) */}
-        <div className="graph-pane" ref={graphPaneRef} data-testid="graph-pane">
-          {song ? (
-            <canvas
-              ref={canvasRef}
-              style={{
-                width: `${paneSize.width}px`,
-                height: `${canvasHeight}px`,
-              }}
-              onClick={handleCanvasClick}
-              data-testid="sargam-canvas"
-            />
-          ) : (
-            <div className="empty-graph">
-              <h2 style={{ color: "#e2e8f0", margin: 0 }}>Select or Upload a Song</h2>
-              <p style={{ margin: 0, maxWidth: 420, lineHeight: 1.5 }}>
-                Open <strong>Songs &amp; Upload</strong> to pick a processed song, upload new
-                audio + lyrics, or load a local <code>song.json</code> offline.
-              </p>
-              <button
-                type="button"
-                className="btn gold"
-                onClick={() => setDrawerOpen(true)}
-              >
-                Open Songs &amp; Upload
-              </button>
+              <div className="aligned-lyric-notes-scroller" role="list" aria-label="Aligned lyrics and Sargam sequence">
+                <div className="aligned-lyric-notes-track">
+                  {wordNoteGroups.map((group, gIdx) => {
+                    const isWordSinging =
+                      lineWordTokens.length > 0 && gIdx === activeWordIndex;
+                    const isWordSung =
+                      lineWordTokens.length > 0 && gIdx < activeWordIndex;
+
+                    return (
+                      <div
+                        key={`pair-${group.token.text}-${gIdx}`}
+                        className={`lyric-note-column ${
+                          isWordSinging ? "is-singing" : isWordSung ? "is-sung" : "is-upcoming"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          className="aligned-lyric-word"
+                          onClick={() => handleSeek(group.token.start)}
+                          title={`Jump to "${group.token.text}"`}
+                        >
+                          {group.token.text}
+                        </button>
+
+                        <div className="aligned-word-notes">
+                          {group.notes.length > 0 ? (
+                            group.notes.map((note, nIdx) => {
+                              const isCurrent = currentActiveNote?.id === note.id;
+                              const isPast = note.end < currentTime;
+                              const isLooped = loopNoteId === note.id;
+                              const formatted = formatNoteSargam(note.hz, saHz);
+                              return (
+                                <button
+                                  key={note.id ?? `${note.start}-${nIdx}`}
+                                  ref={isCurrent ? activeChipRef : null}
+                                  type="button"
+                                  onClick={(e) => handleChipClick(note, e)}
+                                  className={`sargam-chip ${isCurrent ? "is-current" : ""} ${
+                                    isPast ? "is-past" : ""
+                                  } ${isLooped ? "is-looped" : ""}`}
+                                  title={`${formatted.latin} (${formatted.devanagari} • ${formatted.western}) — Click to seek, Shift+Click to loop`}
+                                >
+                                  <span className="chip-dev">{formatted.devanagari}</span>
+                                  <span className="chip-swara">{formatted.latin}</span>
+                                  <span className="chip-west">{formatted.western}</span>
+                                </button>
+                              );
+                            })
+                          ) : (
+                            <span className="aligned-empty-slot" aria-hidden="true">
+                              ·
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* Bottom Controls Bar */}
-      <footer className="bottom-bar" data-testid="bottom-bar">
+      {/* Bottom Player Bar */}
+      <footer className="bottom-bar" role="contentinfo" aria-label="Playback controls">
         <audio
           ref={audioRef}
           src={audioSrc || undefined}
           preload="auto"
           onLoadedMetadata={(e) => {
             const a = e.currentTarget;
-            if (Number.isFinite(a.duration) && a.duration > 0) {
-              setDuration(a.duration);
-            }
+            if (Number.isFinite(a.duration) && a.duration > 0) setDuration(a.duration);
             a.playbackRate = speed;
             if (pendingSeekRef.current) {
               const { time, resume } = pendingSeekRef.current;
               pendingSeekRef.current = null;
               a.currentTime = time;
-              if (resume) {
-                a.play().then(() => setIsPlaying(true)).catch(() => {});
-              }
+              if (resume) a.play().then(() => setIsPlaying(true)).catch(() => {});
             }
             drawFrame(a.currentTime);
           }}
           onTimeUpdate={(e) => {
             const t = e.currentTarget.currentTime;
-            setCurrentTime(t);
+            if (!isDraggingSeekRef.current) setCurrentTime(t);
             if (e.currentTarget.paused) drawFrame(t);
           }}
           onSeeked={(e) => {
@@ -801,161 +1578,435 @@ export function App() {
           }}
         />
 
-        <div className="btn-group">
-          <button
-            type="button"
-            className="btn gold"
-            onClick={togglePlay}
-            disabled={!song || !audioSrc}
-            data-testid="play-pause-btn"
-          >
-            {isPlaying ? "Pause" : "Play"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => handleStepNote(-1)}
-            disabled={!song || song.notes.length === 0}
-            title="Previous note (Left arrow)"
-            data-testid="prev-note-btn"
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => handleStepNote(1)}
-            disabled={!song || song.notes.length === 0}
-            title="Next note (Right arrow)"
-            data-testid="next-note-btn"
-          >
-            →
-          </button>
+        {/* Left Section - Now Playing Info */}
+        <div className="player-left">
+          <div className="now-playing">
+            <div className="track-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+              </svg>
+            </div>
+            <div className="track-meta">
+              <div className="track-name">{song ? song.title : "No song loaded"}</div>
+              <div className="track-context">
+                {song && lineScreens.length > 0 ? (
+                  <>
+                    Line {activeLineIndex + 1} / {lineScreens.length}
+                    {saHz && ` • Key: ${midiToWestern(Math.round(hzToFractionalMidi(saHz)))}`}
+                  </>
+                ) : (
+                  "Ready to play"
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <input
-          type="range"
-          className="seek-slider"
-          min={0}
-          max={Math.max(duration, song?.duration ?? 0, 0.1)}
-          step={0.01}
-          value={currentTime}
-          disabled={!song}
-          onChange={(e) => handleSeek(parseFloat(e.target.value))}
-          aria-label="Seek audio"
-          data-testid="seek-slider"
-        />
-
-        <span className="time-readout" data-testid="time-readout">
-          {formatTime(currentTime)} / {formatTime(duration || song?.duration || 0)}
-        </span>
-
-        <div className="btn-group">
-          {(["original", "vocals", "instrumental"] as TrackName[]).map((tr) => {
-            const disabled =
-              !song || (mode === "local" && tr !== "original" && !localAudioUrls[tr]);
-            return (
+        {/* Center Section - Transport (Unloop, Prev, Play/Pause, Next, Loop) & Scrubber Line */}
+        <div className="player-center">
+          <div className="transport-row">
+            <Tooltip label="Unloop / Resume Continuous Flow (Esc)" placement="top" align="left">
               <button
-                key={tr}
                 type="button"
-                disabled={disabled}
-                className={`btn ${track === tr ? "active" : ""}`}
-                onClick={() => handleTrackSwitch(tr)}
+                className={`transport-btn unloop-btn ${loopNoteId ? "active" : ""}`}
+                onClick={clearLoop}
+                disabled={!song || !loopNoteId}
+                aria-label="Unloop"
               >
-                {tr === "original" ? "Orig" : tr === "vocals" ? "Vocals" : "Inst"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M17 1l4 4-4 4" />
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
               </button>
-            );
-          })}
+            </Tooltip>
+
+            <Tooltip label="Previous Phrase (←)" placement="top">
+              <button
+                type="button"
+                className="transport-btn prev-btn"
+                onClick={() => handleStepNote(-1)}
+                disabled={!song || song.notes.length === 0}
+                aria-label="Previous Phrase"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="19 20 9 12 19 4 19 20" />
+                  <line x1="5" y1="19" x2="5" y2="5" />
+                </svg>
+              </button>
+            </Tooltip>
+
+            <Tooltip label={isPlaying ? "Pause (Space)" : "Play (Space)"} placement="top">
+              <button
+                type="button"
+                className={`transport-btn play-pause-btn ${isPlaying ? "playing" : ""}`}
+                onClick={togglePlay}
+                disabled={!song || !audioSrc}
+                aria-label={isPlaying ? "Pause" : "Play"}
+              >
+                {isPlaying ? (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="6" y="4" width="4" height="16" rx="1" />
+                    <rect x="14" y="4" width="4" height="16" rx="1" />
+                  </svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3" />
+                  </svg>
+                )}
+              </button>
+            </Tooltip>
+
+            <Tooltip label="Next Phrase (→)" placement="top">
+              <button
+                type="button"
+                className="transport-btn next-btn"
+                onClick={() => handleStepNote(1)}
+                disabled={!song || song.notes.length === 0}
+                aria-label="Next Phrase"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="5 4 15 12 5 20 5 4" />
+                  <line x1="19" y1="5" x2="19" y2="19" />
+                </svg>
+              </button>
+            </Tooltip>
+
+            <Tooltip label="Loop Current Phrase" placement="top">
+              <button
+                type="button"
+                className={`transport-btn loop-btn ${loopNoteId ? "active" : ""}`}
+                onClick={() => {
+                  if (!song) return;
+                  const curNote = findActiveNote(song.notes, currentTime);
+                  if (curNote) setLoopNoteId(curNote.id);
+                }}
+                disabled={!song || song.notes.length === 0}
+                aria-label="Loop Current Phrase"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="17 1 21 5 17 9" />
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                  <polyline points="7 23 3 19 7 15" />
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                </svg>
+              </button>
+            </Tooltip>
+          </div>
+
+          <div className="progress-row">
+            <span className="time-display">{formatTime(currentTime)}</span>
+            <div
+              className="progress-container"
+              onClick={(e) => {
+                if (!song) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const percent = (e.clientX - rect.left) / rect.width;
+                handleSeek(percent * (song.duration || 0));
+              }}
+            >
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{ width: `${song ? (currentTime / (song.duration || 1)) * 100 : 0}%` }}
+                />
+              </div>
+              <input
+                type="range"
+                className="seek-slider"
+                min={0}
+                max={Math.max(duration, song?.duration ?? 0, 0.1)}
+                step={0.01}
+                value={currentTime}
+                disabled={!song}
+                onChange={(e) => handleSeek(parseFloat(e.target.value))}
+                onMouseDown={handleSeekStart}
+                onMouseUp={handleSeekEnd}
+                onTouchStart={handleSeekStart}
+                onTouchEnd={handleSeekEnd}
+                aria-label="Seek audio"
+                data-testid="seek-slider"
+                style={{ width: "100%", height: "100%", margin: 0 }}
+              />
+            </div>
+            <span className="time-display end">{formatTime(duration || song?.duration || 0)}</span>
+          </div>
         </div>
 
-        <select
-          aria-label="Playback speed"
-          value={speed}
-          onChange={(e) => setSpeed(parseFloat(e.target.value))}
-          disabled={!song}
-        >
-          {[0.5, 0.75, 1, 1.25, 1.5].map((s) => (
-            <option key={s} value={s}>
-              {s}x
-            </option>
-          ))}
-        </select>
+        {/* Right Section - Inline on Desktop, Wrapped in Hamburger Menu on Small Screens */}
+        <div className="player-right">
+          {/* Desktop Inline Controls */}
+          <div className="control-group desktop-player-controls">
+            <div className="stem-switcher" role="group" aria-label="Audio stem selection">
+              {(["original", "vocals", "instrumental"] as TrackName[]).map((tr) => (
+                <Tooltip
+                  key={tr}
+                  label={tr === "original" ? "Original Mix" : tr === "vocals" ? "Vocals Stem" : "Instrumental Stem"}
+                  placement="top"
+                >
+                  <button
+                    type="button"
+                    disabled={!song}
+                    className={`stem-btn ${track === tr ? "active" : ""}`}
+                    onClick={() => handleTrackSwitch(tr)}
+                    aria-pressed={track === tr}
+                  >
+                    {tr === "original" ? "Orig" : tr === "vocals" ? "Vocals" : "Inst"}
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
 
-        <div className="sa-controls">
-          <span style={{ fontSize: "0.78rem", color: "#94a3b8", fontWeight: 600 }}>Key / Sa</span>
-          {(() => {
-            const detectedSaHz = song ? resolveDefaultSaHz(song) : saHz;
-            const detectedFracMidi = hzToFractionalMidi(detectedSaHz);
-            const detectedMidi = Math.round(detectedFracMidi);
-            const detectedPc = ((detectedMidi % 12) + 12) % 12;
-            const tuningOffsetSt = detectedFracMidi - detectedMidi;
+            <Tooltip label="Playback Speed" placement="top">
+              <select
+                className="speed-select"
+                aria-label="Playback speed"
+                value={speed}
+                onChange={(e) => setSpeed(parseFloat(e.target.value))}
+                disabled={!song}
+              >
+                {[0.5, 0.75, 1, 1.25, 1.5].map((s) => (
+                  <option key={s} value={s}>
+                    {s}x
+                  </option>
+                ))}
+              </select>
+            </Tooltip>
 
-            const currentMidi = Math.round(hzToFractionalMidi(saHz));
-            const currentPc = ((currentMidi % 12) + 12) % 12;
-            const octave = Math.floor(currentMidi / 12) - 1;
-            const isModified = Boolean(song && Math.abs(saHz - detectedSaHz) > 0.25);
-
-            return (
-              <>
+            <Tooltip label="Tonic / Sa Key" placement="top" align="right">
+              <div className="sa-control">
+                <span className="sa-label">Sa</span>
                 <select
+                  className="sa-select"
                   aria-label="Sa key"
-                  data-testid="sa-key-select"
                   disabled={!song}
-                  value={currentPc}
-                  onChange={(e) => {
-                    const pc = parseInt(e.target.value, 10);
-                    if (!Number.isFinite(pc)) return;
-                    const targetMidi = Math.round((detectedMidi - pc) / 12) * 12 + pc;
-                    const nextHz = Number(
-                      (440 * Math.pow(2, (targetMidi + tuningOffsetSt - 69) / 12)).toFixed(2)
-                    );
-                    handleSaChange(nextHz);
-                  }}
+                  value={selectedSaPc}
+                  onChange={(e) => handleSaSelectChange(e.target.value)}
                 >
                   {WEST.map((name, pc) => (
                     <option key={name} value={pc}>
                       {name}
-                      {song && pc === detectedPc ? " (Auto)" : ""}
+                      {pc === autoSaPc ? " (Auto)" : ""}
                     </option>
                   ))}
                 </select>
-                <span
-                  style={{ fontSize: "0.75rem", color: "#94a3b8", minWidth: "2.1rem" }}
-                  title={`Detected tonic: ${midiToWestern(detectedMidi)} (${detectedSaHz.toFixed(2)} Hz)`}
+              </div>
+            </Tooltip>
+
+            <Tooltip label="Live pitch readout" placement="top" align="right">
+              <span className="pitch-readout">{livePitchText}</span>
+            </Tooltip>
+          </div>
+
+          {/* Small-Screen Hamburger Trigger + Popover */}
+          <div className="mobile-player-menu-anchor" ref={playerMenuRef}>
+            <Tooltip label="Audio & Pitch Controls" placement="top" align="right">
+              <button
+                type="button"
+                className={`player-hamburger-btn ${isPlayerMenuOpen ? "active" : ""}`}
+                onClick={() => setIsPlayerMenuOpen((v) => !v)}
+                aria-label="Audio & Pitch Controls"
+                aria-expanded={isPlayerMenuOpen}
+                aria-haspopup="dialog"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  {`${WEST[currentPc]}${octave}`}
-                </span>
-                {isModified && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => handleSaChange(detectedSaHz)}
-                    title={`Reset to detected key ${midiToWestern(detectedMidi)}`}
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              </button>
+            </Tooltip>
+
+            {isPlayerMenuOpen && (
+              <div
+                className="player-controls-popover"
+                role="dialog"
+                aria-label="Audio stem, speed, Sa key, and live pitch"
+              >
+                <div className="popover-control-row">
+                  <span className="popover-control-label">Audio Stem</span>
+                  <div className="stem-switcher" role="group" aria-label="Audio stem selection">
+                    {(["original", "vocals", "instrumental"] as TrackName[]).map((tr) => (
+                      <button
+                        key={tr}
+                        type="button"
+                        disabled={!song}
+                        className={`stem-btn ${track === tr ? "active" : ""}`}
+                        onClick={() => handleTrackSwitch(tr)}
+                        aria-pressed={track === tr}
+                      >
+                        {tr === "original" ? "Orig" : tr === "vocals" ? "Vocals" : "Inst"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="popover-control-row">
+                  <span className="popover-control-label">Speed</span>
+                  <select
+                    className="speed-select"
+                    aria-label="Playback speed"
+                    value={speed}
+                    onChange={(e) => setSpeed(parseFloat(e.target.value))}
+                    disabled={!song}
                   >
-                    Auto
-                  </button>
-                )}
-              </>
-            );
-          })()}
-          <input
-            aria-label="Sa frequency in Hz"
-            className="sa-hz-input"
-            type="number"
-            step="0.1"
-            min="50"
-            max="1000"
-            disabled={!song}
-            value={Number(saHz.toFixed(2))}
-            onChange={(e) => {
-              const val = parseFloat(e.target.value);
-              if (Number.isFinite(val) && val >= 50 && val <= 1000) {
-                handleSaChange(val);
-              }
-            }}
-          />
+                    {[0.5, 0.75, 1, 1.25, 1.5].map((s) => (
+                      <option key={s} value={s}>
+                        {s}x
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="popover-control-row">
+                  <span className="popover-control-label">Sa Key</span>
+                  <div className="sa-control">
+                    <span className="sa-label">Sa</span>
+                    <select
+                      className="sa-select"
+                      aria-label="Sa key"
+                      disabled={!song}
+                      value={selectedSaPc}
+                      onChange={(e) => handleSaSelectChange(e.target.value)}
+                    >
+                      {WEST.map((name, pc) => (
+                        <option key={name} value={pc}>
+                          {name}
+                          {pc === autoSaPc ? " (Auto)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="popover-control-row">
+                  <span className="popover-control-label">Live Pitch</span>
+                  <span className="pitch-readout">{livePitchText}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </footer>
+
+      {/* Upload Music & Lyrics Modal */}
+      {isUploadModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isUploading) {
+              setIsUploadModalOpen(false);
+            }
+          }}
+        >
+          <div
+            className="upload-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="upload-modal-title"
+          >
+            <div className="upload-modal-header">
+              <h2 id="upload-modal-title" className="upload-modal-title">
+                Upload Music & Lyrics
+              </h2>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setIsUploadModalOpen(false)}
+                aria-label="Close modal"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleUpload} className="upload-modal-body">
+              <div className="form-group">
+                <label htmlFor="audio-upload">Audio File (MP3 or WAV)</label>
+                <input
+                  id="audio-upload"
+                  type="file"
+                  accept=".mp3,.wav,audio/*"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                  required
+                  className="form-input"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="song-title">Title (optional)</label>
+                <input
+                  id="song-title"
+                  type="text"
+                  placeholder="Enter song title..."
+                  value={uploadTitle}
+                  onChange={(e) => setUploadTitle(e.target.value)}
+                  className="form-input"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="song-lyrics">Lyrics (one line per sung line)</label>
+                <textarea
+                  id="song-lyrics"
+                  placeholder="Paste lyrics here..."
+                  value={uploadLyrics}
+                  onChange={(e) => setUploadLyrics(e.target.value)}
+                  className="form-textarea"
+                />
+              </div>
+
+              {jobStatus && jobStatus.status !== "done" && (
+                <div className="status-box" data-testid="job-status">
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                    <span>
+                      Stage: <strong>{jobStatus.stage}</strong>
+                    </span>
+                    <span>{jobStatus.progress}%</span>
+                  </div>
+                  <div className="progress-track">
+                    <div className="progress-fill" style={{ width: `${jobStatus.progress}%` }} />
+                  </div>
+                </div>
+              )}
+
+              {uiError && (
+                <div className="error-text" role="alert">
+                  {uiError}
+                </div>
+              )}
+
+              <div className="upload-modal-footer">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setIsUploadModalOpen(false)}
+                  disabled={isUploading}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn green"
+                  disabled={!backendAvailable || activeJobId !== null || isUploading}
+                >
+                  {isUploading ? "Uploading..." : activeJobId ? "Processing..." : "Upload & Analyze"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

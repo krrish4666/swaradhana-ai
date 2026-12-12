@@ -1,22 +1,27 @@
 import {
-  computeSongStats,
   findActiveNote,
   findScreenForTime,
   getNoteLabel,
   getRowLabel,
   hzToFractionalMidi,
-  midiToWestern,
 } from "./music";
 import { buildShapedCurve, type PitchSample, type ShapedCurveResult } from "./pitchShape";
-import type { LineScreen, Note, Song, Word } from "./types";
+import type { LineScreen, Note, Song } from "./types";
 
 export const HEADER_H = 50;
 export const SWARA_STRIP_H = 60;
 export const WORD_BAND_H = 28;
 export const FOOTER_H = 26;
-export const LEFT_AXIS_W = 84;
-export const RIGHT_AXIS_W = 84;
-export const MIN_ROW_H = 28;
+
+export const ROW_HEIGHT = 32;
+export const AXIS_TOP_PAD = 48;
+export const AXIS_BOTTOM_PAD = 48;
+export const Y_AXIS_WIDTH = 64;
+
+export const ROW_H = ROW_HEIGHT;
+export const Y_AXIS_PADDING = AXIS_TOP_PAD;
+export const LEFT_AXIS_W = Y_AXIS_WIDTH;
+export const RIGHT_AXIS_W = Y_AXIS_WIDTH;
 
 export interface Rect {
   x: number;
@@ -56,6 +61,9 @@ export interface RenderParams {
   showFullLine: boolean;
   showPitchCurve: boolean;
   loopNoteId: string | null;
+  pixelsPerSecond: number;
+  scrollLeft: number;
+  scrollTop: number;
 }
 
 function rectsOverlap(a: Rect, b: Rect, pad = 6): boolean {
@@ -99,7 +107,6 @@ function rectIntersectsCurve(
         if (segMaxX < rx1 || segMinX > rx2 || segMaxY < ry1 || segMinY > ry2) {
           continue;
         }
-        // Sample along the connecting segment to catch steep vertical jumps passing through rect
         const steps = Math.max(2, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) / 6));
         for (let s = 1; s < steps; s++) {
           const t = s / steps;
@@ -115,56 +122,13 @@ function rectIntersectsCurve(
   return false;
 }
 
-function drawDevanagariSwara(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  komal: boolean,
-  octaveOffset: number,
-  cx: number,
-  cy: number,
-  fontPx: number,
-  color: string,
-  bold = false
-): void {
-  ctx.font = `${bold ? "700" : "600"} ${fontPx}px "Noto Sans Devanagari", "Nirmala UI", sans-serif`;
-  ctx.fillStyle = color;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, cx, cy);
-
-  if (komal) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(1.5, fontPx * 0.09);
-    const halfW = Math.max(8, fontPx * 0.48);
-    ctx.beginPath();
-    ctx.moveTo(cx - halfW, cy + fontPx * 0.54);
-    ctx.lineTo(cx + halfW, cy + fontPx * 0.54);
-    ctx.stroke();
-  }
-
-  if (octaveOffset !== 0) {
-    const dotCount = Math.min(2, Math.abs(octaveOffset));
-    const dotY =
-      octaveOffset > 0
-        ? cy - fontPx * 0.58
-        : cy + fontPx * (komal ? 0.72 : 0.58);
-    ctx.fillStyle = color;
-    for (let d = 0; d < dotCount; d++) {
-      const dx = dotCount === 1 ? 0 : d === 0 ? -4 : 4;
-      ctx.beginPath();
-      ctx.arc(cx + dx, dotY, Math.max(1.8, fontPx * 0.1), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
 export function computeCanvasHeight(
   availableHeight: number,
   minMidi: number,
   maxMidi: number
 ): number {
   const rows = Math.max(1, maxMidi - minMidi + 1);
-  const minNeeded = HEADER_H + SWARA_STRIP_H + WORD_BAND_H + FOOTER_H + rows * MIN_ROW_H;
+  const minNeeded = HEADER_H + SWARA_STRIP_H + WORD_BAND_H + FOOTER_H + rows * ROW_HEIGHT + AXIS_TOP_PAD + AXIS_BOTTOM_PAD;
   return Math.max(availableHeight, minNeeded);
 }
 
@@ -184,48 +148,49 @@ export function renderVisualizerFrame(
     showFullLine,
     showPitchCurve,
     loopNoteId,
+    pixelsPerSecond,
+    scrollLeft,
+    scrollTop,
   } = params;
 
-  const plotLeft = LEFT_AXIS_W;
-  const plotRight = W - RIGHT_AXIS_W;
-  const plotTop = HEADER_H;
+  const plotLeft = Y_AXIS_WIDTH;
+  const plotRight = W - Y_AXIS_WIDTH;
   const footerTop = H - FOOTER_H;
   const wordBandTop = footerTop - WORD_BAND_H;
   const swaraStripTop = wordBandTop - SWARA_STRIP_H;
   const plotBottom = swaraStripTop;
   const plotW = Math.max(100, plotRight - plotLeft);
-  const plotH = Math.max(100, plotBottom - plotTop);
+
+  const rows = Math.max(1, maxMidi - minMidi + 1);
+  const rowH = ROW_HEIGHT;
+  const plotH = rows * rowH;
+  const plotTop = AXIS_TOP_PAD;
+
+  const songDuration = song.duration;
+
+  const timeToX = (t: number) => plotLeft + t * pixelsPerSecond - scrollLeft;
+  const midiToY = (m: number) =>
+    plotTop + (maxMidi - m + 0.5) * ROW_HEIGHT - scrollTop;
 
   const screen = findScreenForTime(screens, currentTime);
-  const spanTime = Math.max(0.2, screen.end - screen.start);
-  const rows = Math.max(1, maxMidi - minMidi + 1);
-  const rowH = plotH / rows;
-
-  const timeToX = (t: number) => plotLeft + ((t - screen.start) / spanTime) * plotW;
-  const midiToY = (m: number) =>
-    plotBottom - ((m - minMidi + 0.5) / rows) * plotH;
 
   const activeNote = findActiveNote(song.notes, currentTime);
   const activeMidi =
     activeNote && activeNote.hz > 0 ? Math.round(hzToFractionalMidi(activeNote.hz)) : null;
 
-  const drawCutoff = showFullLine ? screen.end : Math.min(currentTime, screen.end);
+  const drawCutoff = showFullLine ? songDuration : Math.min(currentTime, songDuration);
   const lineNotes = song.notes.filter(
-    (n: Note) => n.end >= screen.start && n.start <= screen.end
+    (n: Note) => n.end >= 0 && n.start <= songDuration
   );
   const visibleNotes = lineNotes.filter((n: Note) => n.start <= drawCutoff);
 
-  // Collect every note/semitone row the graph has passed through on this line up to currentTime
   const { hop_s: hopS, hz } = song.curve;
-  const startIdx = Math.max(0, Math.floor(screen.start / hopS));
-  const endIdx = Math.min(hz.length - 1, Math.floor(drawCutoff / hopS));
-  const currentIdx = Math.min(hz.length - 1, Math.floor(Math.min(currentTime, screen.end) / hopS));
 
   const shapedCurve: ShapedCurveResult = buildShapedCurve({
     hz,
     hopS,
-    startTime: screen.start,
-    endTime: screen.end,
+    startTime: 0,
+    endTime: songDuration,
     saHz,
     notes: lineNotes,
     timeToX,
@@ -247,15 +212,8 @@ export function renderVisualizerFrame(
     }
   }
 
-  // 1. Clean dark background
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-  bgGrad.addColorStop(0, "#080b12");
-  bgGrad.addColorStop(1, "#0d1321");
-  ctx.fillStyle = bgGrad;
+  ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, W, H);
-
-  // 2. Uncluttered semitone grid & axes
-  const axisFontPx = Math.min(19, Math.max(14, Math.floor(rowH * 0.56)));
 
   for (let midi = minMidi; midi <= maxMidi; midi++) {
     const y = midiToY(midi);
@@ -263,7 +221,8 @@ export function renderVisualizerFrame(
     const isSa = label.swara === "Sa";
     const isPa = label.swara === "Pa";
     const isActiveRow = activeMidi === midi;
-    const isPassedRow = passedMidisSet.has(midi);
+
+    if (y < plotTop - rowH || y > plotBottom + rowH) continue;
 
     if (isActiveRow) {
       ctx.fillStyle = "rgba(251, 113, 133, 0.07)";
@@ -285,58 +244,8 @@ export function renderVisualizerFrame(
     ctx.moveTo(plotLeft, y);
     ctx.lineTo(plotRight, y);
     ctx.stroke();
-
-    const leftColor = isActiveRow ? "#fb7185" : isSa ? "#fde047" : "#cbd5e1";
-    drawDevanagariSwara(
-      ctx,
-      label.devanagari,
-      label.komal,
-      label.octaveOffset,
-      LEFT_AXIS_W / 2,
-      y,
-      axisFontPx,
-      leftColor,
-      isActiveRow || isSa
-    );
-
-    // Right Y-axis: highlight active note in coral, any note passed through by the graph in bright sky/white!
-    const rightDotColor = isActiveRow
-      ? "#fb7185"
-      : isPassedRow
-      ? "#38bdf8"
-      : "rgba(148, 163, 184, 0.25)";
-    const rightTextColor = isActiveRow
-      ? "#fb7185"
-      : isPassedRow
-      ? "#38bdf8"
-      : isSa
-      ? "#fde047"
-      : "#475569";
-
-    if (isPassedRow || isActiveRow) {
-      ctx.save();
-      ctx.shadowColor = isActiveRow ? "rgba(251, 113, 133, 0.8)" : "rgba(56, 189, 248, 0.65)";
-      ctx.shadowBlur = 8;
-      ctx.fillStyle = rightDotColor;
-      ctx.beginPath();
-      ctx.arc(plotRight + 10, y, isActiveRow ? 3.5 : 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    } else {
-      ctx.fillStyle = rightDotColor;
-      ctx.beginPath();
-      ctx.arc(plotRight + 10, y, 1.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.font = `${isActiveRow || isPassedRow || isSa ? "700" : "500"} 13px ui-monospace, SFMono-Regular, Menlo, monospace`;
-    ctx.fillStyle = rightTextColor;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label.western, plotRight + RIGHT_AXIS_W / 2 + 5, y);
   }
 
-  // 3. Minimal top header
   ctx.fillStyle = "rgba(10, 14, 24, 0.92)";
   ctx.fillRect(0, 0, W, HEADER_H);
   ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
@@ -356,17 +265,15 @@ export function renderVisualizerFrame(
   ctx.font = '700 20px "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif';
   ctx.fillText(screen.text, plotLeft, 36, plotW);
 
-  // Clip plot area strictly between header and swara strip so nothing intersects labels
   ctx.save();
   ctx.beginPath();
-  ctx.rect(plotLeft, plotTop, plotW, plotH);
+  ctx.rect(plotLeft, AXIS_TOP_PAD, plotW, plotH);
   ctx.clip();
 
   const noteHitBoxes: NoteHitBox[] = [];
 
-  // 4. Invisible/minimal note hit targets on grid (subtle thin line only when Pitch Curve is OFF)
   for (const n of visibleNotes) {
-    const nStart = Math.max(screen.start, n.start);
+    const nStart = Math.max(0, n.start);
     const nEnd = Math.min(drawCutoff, n.end);
     if (nEnd <= nStart) continue;
 
@@ -376,6 +283,8 @@ export function renderVisualizerFrame(
     const isActive = activeNote?.id === n.id;
     const isLooped = loopNoteId === n.id;
     const isFuture = n.start > currentTime;
+
+    if (x2 < plotLeft || x1 > plotRight) continue;
 
     noteHitBoxes.push({
       x: x1 - 4,
@@ -409,7 +318,6 @@ export function renderVisualizerFrame(
     }
   }
 
-  // 5. Shaped continuous pitch curve (straight lines on intended surs, subtle vibratos, and bold punch dots)
   let lastDrawnFrameIdx = -1;
   let playheadPoint: CurvePoint | null = null;
   const drawnSegments: CurvePoint[][] = [];
@@ -417,10 +325,9 @@ export function renderVisualizerFrame(
   if (showPitchCurve && shapedCurve.points.length > 0) {
     const fullContinuousCurve: PitchSample[] = shapedCurve.points;
 
-    // Split continuous polyline at currentTime for live draw-up-to-playhead
     const pastPoints: CurvePoint[] = [];
     const futurePoints: CurvePoint[] = [];
-    const playCutoffT = Math.min(currentTime, screen.end);
+    const playCutoffT = Math.min(currentTime, songDuration);
 
     for (let k = 0; k < fullContinuousCurve.length; k++) {
       const pt = fullContinuousCurve[k];
@@ -479,7 +386,6 @@ export function renderVisualizerFrame(
       playheadPoint = pastPoints[pastPoints.length - 1];
     }
 
-    // 5a. Bold "punch dots" on the exact horizontal sur lines (including rapid murki turns)
     const noteById = new Map(lineNotes.map((n) => [n.id, n]));
     for (const dot of shapedCurve.dots) {
       const isReached = dot.t <= currentTime + 0.005;
@@ -509,8 +415,8 @@ export function renderVisualizerFrame(
           ? 4.3
           : 5.2
         : dot.isMurki
-        ? 3.3
-        : 4.0;
+          ? 3.3
+          : 4.0;
 
       ctx.save();
       if (isActiveDot || isLoopedDot) {
@@ -520,7 +426,6 @@ export function renderVisualizerFrame(
         ctx.shadowBlur = 12;
       }
 
-      // Dark outer halo ring so every dot pops unmistakably on top of the line and grid
       ctx.beginPath();
       ctx.arc(dot.x, dot.y, r + 1.6, 0, Math.PI * 2);
       ctx.fillStyle = "#080b12";
@@ -551,14 +456,13 @@ export function renderVisualizerFrame(
     }
   }
 
-  for (let i = Math.min(endIdx, currentIdx); i >= startIdx; i--) {
+  for (let i = Math.min(hz.length - 1, Math.floor(currentTime / hopS)); i >= 0; i--) {
     if (hz[i] > 0) {
       lastDrawnFrameIdx = i;
       break;
     }
   }
 
-  // 5b. Box-free swara labels anchored strictly to each shaped note/peak row (zero curve/dot intersection)
   const placedGraphLabels: Rect[] = [];
   if (showPitchCurve) {
     for (const dot of shapedCurve.dots) {
@@ -586,7 +490,6 @@ export function renderVisualizerFrame(
     for (let idx = 0; idx < shapedCurve.anchors.length; idx++) {
       const a = shapedCurve.anchors[idx];
       if (!showFullLine && a.start > drawCutoff) continue;
-      // Avoid labeling repeated unison flat segments close together (< 80ms gap on same swara)
       const prev = idx > 0 ? shapedCurve.anchors[idx - 1] : null;
       if (prev && prev.targetMidi === a.targetMidi && a.start - prev.end < 0.08) continue;
 
@@ -595,7 +498,7 @@ export function renderVisualizerFrame(
         nl.octaveOffset > 0 ? `${nl.swara}'` : nl.octaveOffset < 0 ? `.${nl.swara}` : nl.swara;
       const linkedNote = a.noteId ? noteById.get(a.noteId) ?? null : null;
       labelTargets.push({
-        start: Math.max(screen.start, a.start),
+        start: Math.max(0, a.start),
         end: Math.min(drawCutoff, Math.max(a.start + 0.02, a.end)),
         dotT: a.dotTime,
         midi: a.targetMidi,
@@ -608,7 +511,7 @@ export function renderVisualizerFrame(
     }
   } else {
     for (const n of visibleNotes) {
-      const nStart = Math.max(screen.start, n.start);
+      const nStart = Math.max(0, n.start);
       const nEnd = Math.min(drawCutoff, n.end);
       if (nEnd <= nStart) continue;
       const nl = getNoteLabel(n.hz, saHz);
@@ -635,7 +538,8 @@ export function renderVisualizerFrame(
     const noteY = midiToY(lt.midi);
     const labelText = lt.swaraLabel;
 
-    // Find local curve min/max Y around [x1, x2] to anchor label right above or below the curve
+    if (cx < plotLeft - 50 || cx > plotRight + 50) continue;
+
     let localMinY = noteY;
     let localMaxY = noteY;
     for (const seg of drawnSegments) {
@@ -656,7 +560,6 @@ export function renderVisualizerFrame(
       const lw = tw + 4;
       const lh = fontPx + 2;
 
-      // Stay tightly centered near the dot/anchor horizontally so labels never wander onto adjacent swaras
       const xCandidates = [
         cx - lw / 2,
         cx - lw / 2 - 8,
@@ -674,7 +577,7 @@ export function renderVisualizerFrame(
       ];
 
       for (const rawY of yCandidates) {
-        if (rawY < plotTop + 2 || rawY + lh > plotBottom - 2) continue;
+        if (rawY < AXIS_TOP_PAD + 2 || rawY + lh > plotBottom - 2) continue;
         for (const rawX of xCandidates) {
           const lx = Math.min(plotRight - lw - 2, Math.max(plotLeft + 2, rawX));
           const cand: Rect = { x: lx, y: rawY, w: lw, h: lh };
@@ -692,7 +595,6 @@ export function renderVisualizerFrame(
       if (chosenRect) break;
     }
 
-    // Skip dense murki mid-cycle labels cleanly if no non-overlapping pocket exists nearby
     if (!chosenRect) continue;
 
     placedGraphLabels.push(chosenRect);
@@ -717,13 +619,12 @@ export function renderVisualizerFrame(
     );
   }
 
-  // Subtle vertical playhead line + glowing playhead dot
-  const playT = Math.max(screen.start, Math.min(currentTime, screen.end));
+  const playT = Math.max(0, Math.min(currentTime, songDuration));
   const playX = timeToX(playT);
   ctx.strokeStyle = "rgba(248, 250, 252, 0.16)";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(playX, plotTop);
+  ctx.moveTo(playX, AXIS_TOP_PAD);
   ctx.lineTo(playX, plotBottom);
   ctx.stroke();
 
@@ -740,146 +641,13 @@ export function renderVisualizerFrame(
 
   ctx.restore();
 
-  // 6. Clean Bottom Swara Sequence Strip (labels only, no rectangular boxes)
-  ctx.fillStyle = "rgba(8, 11, 18, 0.96)";
-  ctx.fillRect(0, swaraStripTop, W, SWARA_STRIP_H);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, swaraStripTop);
-  ctx.lineTo(W, swaraStripTop);
-  ctx.stroke();
-
-  const stripNotes = showFullLine
-    ? lineNotes
-    : lineNotes.filter((n: Note) => n.start <= currentTime);
-
-  if (stripNotes.length > 0) {
-    const availW = plotW;
-    const cellW = Math.min(54, Math.max(26, availW / stripNotes.length));
-    const totalStripW = cellW * stripNotes.length;
-    const startX = plotLeft + (availW - totalStripW) / 2;
-    const devaSize = cellW >= 38 ? 22 : cellW >= 30 ? 19 : 16;
-    const romSize = cellW >= 38 ? 12.5 : 11;
-
-    stripNotes.forEach((n, idx) => {
-      const cx = startX + cellW * (idx + 0.5);
-      const nl = getNoteLabel(n.hz, saHz);
-      const isActive = activeNote?.id === n.id;
-      const isLooped = loopNoteId === n.id;
-      const isFuture = n.start > currentTime;
-
-      const color = isActive
-        ? "#fb7185"
-        : isLooped
-        ? "#facc15"
-        : isFuture
-        ? "#475569"
-        : "#f8fafc";
-
-      noteHitBoxes.push({
-        x: startX + cellW * idx,
-        y: swaraStripTop + 2,
-        w: cellW,
-        h: SWARA_STRIP_H - 4,
-        note: n,
-      });
-
-      drawDevanagariSwara(
-        ctx,
-        nl.devanagari,
-        nl.komal,
-        nl.octaveOffset,
-        cx,
-        swaraStripTop + 21,
-        devaSize,
-        color,
-        true
-      );
-
-      ctx.font = `${isActive ? "700" : "600"} ${romSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      ctx.fillStyle = isActive ? "#fb7185" : isLooped ? "#facc15" : isFuture ? "#475569" : "#94a3b8";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(nl.western, cx, swaraStripTop + 47, cellW - 2);
-
-      if (isActive || isLooped) {
-        ctx.strokeStyle = isActive ? "#fb7185" : "#facc15";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(cx - 10, swaraStripTop + 56);
-        ctx.lineTo(cx + 10, swaraStripTop + 56);
-        ctx.stroke();
-      }
-    });
-  }
-
-  // 7. Word Labels below Swara Strip (plain text labels only — zero boxes)
-  ctx.fillStyle = "rgba(10, 14, 24, 0.96)";
-  ctx.fillRect(0, wordBandTop, W, WORD_BAND_H);
-
-  let activeWord: Word | null = null;
-  let lastWordRight = plotLeft;
-  const wordRects: Rect[] = [];
-
-  for (const { word, highlightEnd } of screen.words) {
-    const isLastWordOverall =
-      song.words.length > 0 && word.id === song.words[song.words.length - 1].id;
-    const isActive = isLastWordOverall
-      ? currentTime >= word.start && currentTime <= highlightEnd
-      : currentTime >= word.start && currentTime < highlightEnd;
-    if (isActive) {
-      activeWord = word;
-    }
-
-    ctx.font = `${isActive ? "700" : "600"} 13.5px "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif`;
-    const tw = ctx.measureText(word.text).width;
-    const boxW = tw + 4;
-    const boxH = 20;
-    const idealX = timeToX(word.start);
-    const x = Math.min(plotRight - boxW - 4, Math.max(lastWordRight + 8, idealX));
-    const y = wordBandTop + (WORD_BAND_H - boxH) / 2;
-
-    const wr: Rect = { x, y, w: boxW, h: boxH };
-    if (wordRects.some((r) => rectsOverlap(wr, r, 6))) {
-      continue;
-    }
-    wordRects.push(wr);
-    lastWordRight = x + boxW;
-
-    ctx.fillStyle = isActive ? "#fb7185" : "#94a3b8";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(word.text, x + boxW / 2, y + boxH / 2);
-  }
-
-  // 8. Clean Footer
-  ctx.fillStyle = "rgba(8, 11, 18, 0.98)";
-  ctx.fillRect(0, footerTop, W, FOOTER_H);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
-  ctx.beginPath();
-  ctx.moveTo(0, footerTop);
-  ctx.lineTo(W, footerTop);
-  ctx.stroke();
-
-  const stats = computeSongStats(song, minMidi, maxMidi);
-  const sungSoFar = song.notes.filter((n) => n.start <= currentTime).length;
-  const saWestern = midiToWestern(Math.round(hzToFractionalMidi(saHz)));
-  const footerText = `SWARAS SUNG ${String(sungSoFar).padStart(2, "0")} / ${stats.swaraCount}   ·   PEAK ${stats.peakNotesPerSec} NOTES/S   ·   SPAN ${stats.spanSemitones} ST   ·   SA = ${saWestern} (${saHz.toFixed(1)} HZ)   ·   _ = KOMAL   ·   ' = TIVRA`;
-
-  ctx.fillStyle = "#64748b";
-  ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(footerText, W / 2, footerTop + FOOTER_H / 2);
-
   return {
     audioTime: currentTime,
-    drawnTime: Math.min(currentTime, screen.end),
+    drawnTime: Math.min(currentTime, songDuration),
     line: screen.line,
     lineText: screen.text,
-    activeWordId: activeWord?.id ?? null,
-    activeWordText: activeWord?.text ?? null,
+    activeWordId: null,
+    activeWordText: null,
     activeNoteId: activeNote?.id ?? null,
     activeNoteHz: activeNote?.hz ?? null,
     lastDrawnFrameIdx,
