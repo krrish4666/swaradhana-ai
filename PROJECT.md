@@ -142,13 +142,13 @@ This document is a complete technical onboarding guide to **Swaradhana AI / Sarg
 
 ## 5. Frontend Architecture & Visualization Features (`web/src/`)
 
-### Data Flow & Sync (`App.tsx`)
-- Supports two source modes in the collapsible **Songs & Upload** drawer:
-  - **Backend API:** Fetches `/api/songs`, uploads new jobs, polls `/status` every `1.5 s`, and persists `Key / Sa` overrides via `PATCH`.
-  - **Local Files:** Reads `song.json` and local audio stems directly via `File.text()` / `URL.createObjectURL()` without a server.
-- Playback uses `<audio>` + a `requestAnimationFrame` render loop updating `canvasRenderer.ts` and writing telemetry to `window.__SARGAM_SYNC__` (used in browser tests to assert exact `syncDeltaMs = 0`).
-- **Keyboard shortcuts:** `Space` toggles Play/Pause; `←` / `→` steps between adjacent segmented notes; `Esc` clears note loop.
-- **Full-width workspace:** No flickering side HUD panel; the entire stage is dedicated to the canvas graph, bottom progression strip, synced lyrics, and bottom transport bar (play, prev/next note, scrubber, `Orig/Vocals/Inst`, playback speed, and single `Key / Sa` key selector + Hz input + `Auto` reset).
+### Data Flow, Timeline Navigation & Sync (`App.tsx`)
+- **Top Navigation Bar:** Includes song search (`Search songs...`), a **Processed Songs** popover menu (`songs-popover-menu` listing durations/status), and an **Upload Music** modal (`POST /api/songs`, polling `/status` every `1.5 s` with live percentage badge).
+- **Zoomable Scrollable Timeline:** Virtual horizontal timeline (`pixelsPerSecond` scaled between `25` and `320`, defaulting to `90 px/s`) inside `.graph-canvas-wrapper`, paired with synchronized sticky DOM **Devanagari Left Y-Axis** and **Western Right Y-Axis** (`ROW_HEIGHT = 32 px`).
+  - Supports `Ctrl/Cmd + Wheel` cursor-anchored zooming, drag or `Shift + Wheel` panning, `+`/`-`/`⟲` toolbar controls, and auto-follow playhead scrolling (`F`).
+- **Word-Aligned Progression Strip:** Groups segmented notes beneath each lyric word (`WordNoteGroup`) as clickable three-part swara chips (`Devanagari`, `Latin sargam`, `Western note` via `formatNoteSargam`); click to seek or `Shift + Click` to loop.
+- **Sync & Keyboard Shortcuts:** HTML5 `<audio>` paired with a `requestAnimationFrame` loop updates `canvasRenderer.ts` and writes telemetry to `window.__SARGAM_SYNC__`. Supports `Space` (Play/Pause), `←`/`→` (Prev/Next phrase note), `F` (Auto-follow), `R` (Reset zoom), `Ctrl/Cmd + +/-` (Zoom), and `Esc` (Clear loop / close popovers).
+- **Responsive Bottom Player Bar:** Displays active track/line/key summary on the left, central transport (`Unloop`, `Prev`, `Play/Pause`, `Next`, `Loop Current Phrase`) + seek scrubber, and inline stem/speed/Sa key/live-pitch controls on the right (collapsing cleanly into a hamburger popover menu on narrow screens); `Sa` key edits persist to `/api/songs/{id}` via `PATCH`.
 
 ### Music Math & Screen Pagination (`music.ts`)
 - Maps intervals around `Sa` using 12 Hindustani swaras (`SARGAM`, `DEVANAGARI_BASE`, `KOMAL_INDICES`) and equal-tempered Western names (`WEST`).
@@ -170,9 +170,8 @@ Translates raw `curve.hz` frames (compensated for `saHz` microtonal tuning offse
    - Across silent phrase gaps (`> 120 ms`), extends the previous note pitch flat before curving into the next note so the pitch line never breaks mid-line.
 
 ### Canvas Renderer (`canvasRenderer.ts`)
-- Dynamically sizes canvas rows (`>= 28 px` per semitone, scrolling inside `.graph-pane` if vocal span exceeds viewport height) and scales by `devicePixelRatio`.
-- **Plot Area:** Draws semitone grid lines (highlighting active row in coral and `Sa` in gold), left Devanagari Y-axis (`Noto Sans Devanagari` with komal underlines and octave dots), right Western Y-axis (illuminating every note row touched up to the current timestamp), shaped pitch curve, **bold punch dots** on horizontal swara lines (clickable to loop notes), glow playhead, and non-overlapping floating swara labels (`rectIntersectsCurve` + dot exclusion boxes).
-- **Unified Bottom Progression Strip:** Renders sequenced Devanagari swaras above aligned Western note labels (`D#4`, `C#4`, etc.), followed by synced lyric words cleanly spaced along time and footer stats (`SWARAS SUNG`, `PEAK NOTES/S`, `SPAN`, `SA`).
+- Renders the zoomed plot area inside the scrollable canvas (`scrollLeft`, `scrollTop`, `pixelsPerSecond`) scaled cleanly by `devicePixelRatio` with `ROW_HEIGHT = 32 px`.
+- Draws semitone grid lines (highlighting active row in coral and `Sa` in gold), shaped pitch curves, **bold punch dots** on horizontal swara lines (clickable to loop phrases), glowing playhead cursor, and non-overlapping floating swara labels (`rectIntersectsCurve` + dot exclusion boxes) positioned strictly above or below curves.
 
 ---
 
