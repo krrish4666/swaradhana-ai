@@ -157,7 +157,6 @@ export function App() {
   const [backendAvailable, setBackendAvailable] = useState(true);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState("");
-  const [uploadLyrics, setUploadLyrics] = useState("");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<SongStatus | null>(null);
   const [uiError, setUiError] = useState<string | null>(null);
@@ -327,7 +326,6 @@ export function App() {
     setIsUploading(true);
     const form = new FormData();
     form.append("audio", uploadFile);
-    form.append("lyrics", uploadLyrics);
     if (uploadTitle.trim()) form.append("title", uploadTitle.trim());
 
     try {
@@ -341,7 +339,6 @@ export function App() {
       setJobStatus({ id, status: "queued", stage: "queued", progress: 0, error: null });
       setUploadFile(null);
       setUploadTitle("");
-      setUploadLyrics("");
     } catch (err) {
       setUiError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -1004,7 +1001,20 @@ export function App() {
       {/* Top Navbar */}
       <header className="top-bar" role="banner">
         <div className="top-left">
-          <span className="brand-title">Sargam Visualizer</span>
+          <a href="/" className="brand-link">
+            <span className="brand-title">Swaradhana AI</span>
+          </a>
+          <nav className="top-nav" aria-label="Services">
+            <a href="/" className="top-nav-link">
+              Home
+            </a>
+            <a href="/note-visualiser.html" className="top-nav-link active">
+              Note Visualiser
+            </a>
+            <a href="/chord-finder.html" className="top-nav-link">
+              Chord Finder
+            </a>
+          </nav>
         </div>
 
         <div className="top-right">
@@ -1441,7 +1451,7 @@ export function App() {
                 <h2>Select or Upload a Song</h2>
                 <p>
                   Choose a processed song from the music menu in the top bar or click{" "}
-                  <strong>Upload</strong> to analyze new audio and lyrics.
+                  <strong>Upload</strong> to analyze new audio.
                 </p>
                 <div style={{ display: "flex", gap: 10 }}>
                   {songsList.length > 0 && (
@@ -1900,7 +1910,7 @@ export function App() {
         </div>
       </footer>
 
-      {/* Upload Music & Lyrics Modal */}
+      {/* Upload Music Modal */}
       {isUploadModalOpen && (
         <div
           className="modal-backdrop"
@@ -1918,7 +1928,7 @@ export function App() {
           >
             <div className="upload-modal-header">
               <h2 id="upload-modal-title" className="upload-modal-title">
-                Upload Music & Lyrics
+                Upload Music
               </h2>
               <button
                 type="button"
@@ -1952,17 +1962,6 @@ export function App() {
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
                   className="form-input"
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="song-lyrics">Lyrics (one line per sung line)</label>
-                <textarea
-                  id="song-lyrics"
-                  placeholder="Paste lyrics here..."
-                  value={uploadLyrics}
-                  onChange={(e) => setUploadLyrics(e.target.value)}
-                  className="form-textarea"
                 />
               </div>
 

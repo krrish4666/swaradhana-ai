@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from backend.attach import attach_notes_to_words
 from backend.clean import clean_pitch_curve
 from backend.device import resolve_device
 from backend.normalize import normalize_audio
@@ -81,21 +80,6 @@ def test_segment_notes_boundaries_and_drops():
     assert abs(notes[1]["start"] - 0.72) <= 0.05
     assert abs(notes[1]["end"] - 1.30) <= 0.05
     assert abs(notes[1]["hz"] - 329.63) <= 2.0
-
-
-def test_attach_notes_to_words():
-    words = [
-        {"id": "w1", "line": 0, "text": "Sa", "roman": "Sa", "start": 1.0, "end": 1.5, "singer": None},
-        {"id": "w2", "line": 0, "text": "Re", "roman": "Re", "start": 2.0, "end": 2.6, "singer": None},
-    ]
-    notes = [
-        {"id": "n1", "word_id": None, "start": 0.2, "end": 0.6, "hz": 261.63},
-        {"id": "n2", "word_id": None, "start": 1.05, "end": 1.40, "hz": 261.63},
-        {"id": "n3", "word_id": None, "start": 1.60, "end": 1.90, "hz": 293.66},
-        {"id": "n4", "word_id": None, "start": 2.10, "end": 2.50, "hz": 293.66},
-    ]
-    attached = attach_notes_to_words(notes, words)
-    assert [n["word_id"] for n in attached] == [None, "w1", "w1", "w2"]
 
 
 def test_suggest_sa_with_tuning_offset_and_bass_stem(tmp_path):

@@ -1,37 +1,53 @@
-# Swaradhana AI — Sargam Visualizer
+# Swaradhana AI
 
-An interactive local-first Hindustani sargam and Western notation visualizer for vocal performances. Given an audio file and pasted lyrics, it separates vocals from accompaniment, extracts a high-resolution vocal pitch curve, forced-aligns words, detects the tonic (`Sa`), and renders an interactive timeline visualization in the browser.
+A local-first musical analysis suite combining **Indian Classical Sargam visualization** and **Western AI chord recognition** under a single unified dark studio.
+
+From the **Swaradhana AI HomePage** (`/`), you can launch two completely independent services:
+1. **Note Visualiser** (`/note-visualiser.html`) — Separates vocals from accompaniment, extracts a `10 ms` RMVPE vocal pitch curve, automatically detects the tonic (`Sa`), and renders an interactive Devanagari/Latin Sargam & Western pitch timeline.
+2. **Chord Finder** (`/chord-finder.html`) — Detects 170-class chord progressions from full-mix audio in seconds using a Bi-directional Transformer (`BTC`) + Viterbi HMM, paired with a synced chord timeline, Beginner Capo solver, transpose, and Guitar & Keyboard SVG diagrams.
 
 ---
 
 ## Key Features
 
+### 1. Note Visualiser (`/note-visualiser.html`)
 - **Vocal & Stem Separation:** Separates `vocals.wav`, `instrumental.wav` (`drums + bass + other`), and `bass.wav` using `htdemucs.yaml` via `audio-separator` (configurable for BS-RoFormer).
 - **Vocal F0 Extraction & Cleanup:** Uses `RMVPE ONNX` (`10 ms` hop) followed by short-blip removal, median smoothing, and automatic octave-flip correction.
-- **Forced Lyric Alignment:** Word-level alignment using `MahmoudAshraf/mms-300m-1130-forced-aligner` (`ctc-forced-aligner` + `uroman`, defaulting to Hindi `hin` with romanized support).
 - **Full-Spectrum Key / Tonic (`Sa`) Finder:** Combines `65–2000 Hz` sustained instrumental chroma, `40–300 Hz` bass chroma, vocal pitch duration & cadence, 10 Hindustani thaat profile correlations, and `Sa–Pa` fifth asymmetry to automatically set `sa_hz`.
 - **Interactive Timeline Canvas & Responsive Web Player:**
   - **Scrollable & Zoomable Pitch Timeline:** Sticky Devanagari left Y-axis (`सा रे ग म...`) and Western right Y-axis with touched/active note highlights; mouse-wheel zoom (`Ctrl/Cmd + +/-`), cursor-anchored zooming, drag/Shift-wheel panning, auto-follow playhead (`F`), reset view (`R`), fullscreen toggle, `Show full line`, and `Pitch curve` toggles.
   - **Shaped Notation Curve:** Bold punch dots at intended note landings and rapid murki turns, rounded S-curve transitions, compact vibrato ripples, gentle organic waves on sustained notes, and non-overlapping swara labels.
-  - **Word-Aligned Progression Strip:** Displays interactive lyric-word columns below the graph with per-note swara chips showing **Devanagari**, **Latin sargam**, and **Western note names** together (`सा / Sa / D#4`). Click a word or chip to seek, or Shift+Click / click canvas notes & dots to loop phrases.
-  - **Player Controls & Discovery:** Top navbar search (`Search songs...`), Processed Songs popover menu, Upload modal with live progress, stem switcher (`Orig`, `Vocals`, `Inst`), speed selector (`0.5x–1.5x`), `Sa` key selector (`(Auto)` detection), live pitch readout, and responsive small-screen controls menu.
+  - **Swara Progression Strip:** Displays interactive swara chips showing **Devanagari**, **Latin sargam**, and **Western note names** together (`सा / Sa / D#4`). Click a chip to seek, or `Shift+Click` / click canvas notes & dots to loop phrases.
+  - **Player Controls & Discovery:** Top navbar search (`Search songs...`), Processed Songs popover menu, Upload modal with live stage progress, stem switcher (`Orig`, `Vocals`, `Inst`), speed selector (`0.5x–1.5x`), `Sa` key selector (`(Auto)` detection), live pitch readout, and responsive small-screen controls menu.
   - **Keyboard Shortcuts:** `Space` (Play/Pause), `←` / `→` (Previous/Next phrase note), `F` (Auto-follow toggle), `R` (Reset zoom), `Ctrl/Cmd + + / -` (Zoom), `Esc` (Clear loop / close menus).
+
+### 2. Chord Finder (`/chord-finder.html`)
+- **Fast AI Chord Detection (`BTC`):** Extracts `22.05 kHz` mono log-CQT features and runs overlapping `108`-frame windows through the 170-class **Bi-directional Transformer for Chord Recognition (`BTC-ISMIR19`)**, smoothed with softmax-driven Viterbi HMM decoding (`librosa.sequence.viterbi_discriminative`). Runs in ~1–3 seconds on CPU with no stem separation required.
+- **Synced Chord Timeline & Now Playing Panel:** HTML5 `<audio>` synced via `requestAnimationFrame` + $O(\log n)$ binary search, displaying **Now / Next / After** cards with a live progress trace bar and clickable duration-scaled chord blocks.
+- **Guitar & Keyboard Diagrams (`216` Chords + `90` Flat Aliases):** Generates open voicings, CAGED movable E/A barre shapes, slash-chord voicings, and single-octave piano SVGs. Click any chord badge or card to inspect fingerings.
+- **Transpose & Beginner Mode:** Semitone transpose (`-11..+11`), automatic chord simplification (`maj7`/`sus4`/`m7b5` → open shapes), optimal capo solver (`Capo 0–7`), and song difficulty badge (`easy` / `moderate` / `advanced`).
 
 ---
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Audio["Audio (MP3/WAV) + Lyrics"] --> Pipe["Python 8-Stage Pipeline (backend/)"]
-    Pipe --> Cache["songs/<id>/song.json + WAV Stems"]
-    Cache --> API["FastAPI Server (backend/api.py)"]
-    API --> Player["React + HTML5 Canvas Player (web/)"]
+flowchart TB
+    Home["HomePage (/)"] --> NVPage["Note Visualiser (/note-visualiser.html)"]
+    Home --> CFPage["Chord Finder (/chord-finder.html)"]
+
+    NVPage --> NVAPI["/api/songs/* (backend/api.py)"]
+    NVAPI --> NVPipe["6-Stage Pipeline (backend/pipeline.py)"]
+    NVPipe --> NVCache["songs/<id>/song.json + WAV Stems"]
+
+    CFPage --> CFAPI["/api/chords/* (backend/chords_api.py)"]
+    CFAPI --> CFService["BTC Inference + Viterbi HMM (backend/chords_service.py)"]
+    CFService --> CFCache["chords_jobs/<id>/chords.json + original.wav"]
 ```
 
-1. **CLI Pipeline (`backend/pipeline.py`, `backend/cli.py`):** Runs all 8 processing stages sequentially and caches intermediate artifacts per song in `songs/<id>/`.
-2. **API & Static Server (`backend/api.py`):** Queues background processing jobs, exposes REST endpoints (`/api/songs`), persists `sa_hz` overrides (`PATCH`), streams stems with HTTP `206` byte-range seeking, and serves the compiled React bundle from `web/dist`.
-3. **Web Player (`web/src/`):** Fetches `song.json`, performs non-destructive visual curve shaping in `pitchShape.ts`, draws the zoomed/scrolled pitch timeline on HTML5 Canvas (`canvasRenderer.ts`), and renders synchronized word-swara progression chips and responsive player controls (`App.tsx`).
+1. **Note Visualiser Pipeline (`backend/pipeline.py`, `backend/cli.py`):** Runs the 6 vocal/pitch stages (`normalize → separate → pitch → clean → segment → suggest_sa`) on a background worker thread and caches artifacts in `songs/<id>/`.
+2. **Chord Finder Service (`backend/chords_api.py`, `backend/chords_service.py`, `backend/btc_model.py`):** Runs independently under `/api/chords/*` with its own concurrency semaphore and `chords_jobs/<id>/` storage, reusing `ffmpeg` normalization and HTTP `206` byte-range audio streaming (`backend/http_utils.py`).
+3. **Multi-Page Frontend (`web/`):** Vite 6 builds three isolated HTML entry points (`index.html` → HomePage, `note-visualiser.html` → Note Visualiser, `chord-finder.html` → Chord Finder) served statically by FastAPI from `web/dist`.
 
 ---
 
@@ -41,10 +57,10 @@ flowchart LR
 | :--- | :--- |
 | **Backend / API** | Python 3.11+, FastAPI, Uvicorn, Pydantic |
 | **Audio Separation** | `audio-separator` (`htdemucs.yaml` default, `BS-RoFormer` supported) |
-| **Pitch Extraction** | `onnxruntime`, `Scicom-intl/rmvpe-onnx` (`rmvpe.onnx`), `soxr`, `soundfile`, `numpy` |
-| **Lyric Alignment** | `torch`, `transformers`, `ctc-forced-aligner` (`MahmoudAshraf/mms-300m-1130-forced-aligner`), `uroman` |
+| **Vocal Pitch Extraction** | `onnxruntime`, `Scicom-intl/rmvpe-onnx` (`rmvpe.onnx`), `soxr`, `soundfile`, `numpy` |
+| **Chord Recognition** | `torch`, `librosa` (log-CQT + Viterbi HMM), `pyyaml`, `BTC-ISMIR19` (`btc_model_large_voca.pt`, 170 classes) |
 | **Media Decoding** | `ffmpeg` & `ffprobe` (system binaries) |
-| **Frontend** | React 19, TypeScript, Vite 6, HTML5 Canvas, Noto Sans Devanagari |
+| **Frontend** | React 19, TypeScript, Vite 6 (MPA), HTML5 Canvas, Inline SVGs, Noto Sans Devanagari |
 | **Testing** | `pytest`, `httpx` (API integration), `vitest` (frontend unit tests) |
 
 ---
@@ -80,15 +96,15 @@ cd ..
 
 ## Running Locally
 
-### Option A: Web Player + Upload API (Recommended)
+### Option A: Web Suite (HomePage + Note Visualiser + Chord Finder)
 
-Start the FastAPI server (serves the built React app from `web/dist` alongside `/api/*`):
+Start the FastAPI server (serves the built multi-page React app from `web/dist` alongside `/api/*`):
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
 ```
 
-Open **http://127.0.0.1:8000** in your browser. Use the **Upload** button in the top bar to upload audio + pasted lyrics, or open processed tracks from the **Processed Songs** menu / search bar.
+Open **http://127.0.0.1:8000** for the **Swaradhana AI** HomePage, or visit **/note-visualiser.html** and **/chord-finder.html** directly.
 
 For active frontend development with hot reload, run Vite in a second terminal (proxies `/api` to port `8000`):
 
@@ -98,14 +114,13 @@ npm --prefix web run dev
 
 Then open **http://localhost:5173** (or pass `-- --host 127.0.0.1` to bind IPv4 `127.0.0.1:5173`).
 
-### Option B: CLI Pipeline Only (No Web Server)
+### Option B: Note Visualiser CLI Pipeline Only
 
-Process a track directly from the command line into `songs/<id>/`:
+Process a vocal track directly from the command line into `songs/<id>/`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.cli `
   --audio "path\to\song.mp3" `
-  --lyrics "path\to\lyrics.txt" `
   --title "My Song" `
   --song-id my_song
 ```
@@ -113,9 +128,7 @@ Process a track directly from the command line into `songs/<id>/`:
 Useful CLI options:
 - `--separation-model model_bs_roformer_ep_317_sdr_12.9755.ckpt` (use BS-RoFormer instead of default `htdemucs.yaml`)
 - `--device auto|cpu|cuda` (or set `DEVICE` environment variable)
-- `--language hin` (ISO 639-3 alignment language)
-- `--no-romanize` (skip `uroman` step if lyrics are already in target tokenizer script)
-- `--force` (ignore cached stems/pitch/alignment outputs and recompute all stages)
+- `--force` (ignore cached stems/pitch outputs and recompute all stages)
 
 ---
 
@@ -125,8 +138,9 @@ Models download automatically on first run and cache locally:
 - `SARGAM_MODEL_DIR`: Override model cache folder (default: `~/.cache/sargam-visualizer/`)
   - Separation models: `<cache>/audio-separator/`
   - RMVPE ONNX (`rmvpe.onnx`): `<cache>/rmvpe.onnx` (or HuggingFace cache)
-  - Alignment CTC model: `<cache>/alignment/MahmoudAshraf--mms-300m-1130-forced-aligner/` (loaded with `local_files_only=True` if present, otherwise via `from_pretrained`)
-- `SARGAM_SONGS_DIR`: Directory where processed song folders are stored (default: `./songs`)
+  - BTC Chord model: `<cache>/chords/btc_model_large_voca.pt` & `run_config.yaml`
+- `SARGAM_SONGS_DIR`: Directory for Note Visualiser song folders (default: `./songs`)
+- `SARGAM_CHORDS_DIR`: Directory for Chord Finder job folders (default: `./chords_jobs`)
 - `DEVICE`: Compute device (`auto`, `cpu`, `cuda`)
 - `SEPARATION_MODEL`: Default separation checkpoint filename (`htdemucs.yaml`)
 
@@ -135,10 +149,10 @@ Models download automatically on first run and cache locally:
 ## Running Tests
 
 ```powershell
-# Backend pipeline & API tests
+# Backend pipeline, chord service & API tests
 .\.venv\Scripts\python.exe -m pytest tests/ -v
 
-# Frontend TypeScript check, build, and Vitest unit tests
+# Frontend TypeScript check, Vitest unit tests, and MPA build
 npm --prefix web test
 npm --prefix web run build
 ```

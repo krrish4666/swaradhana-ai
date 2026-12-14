@@ -10,6 +10,8 @@ build/
 
 # Songs, stems, models, and user artifacts (keep out of git)
 songs/
+chords_jobs/
+reference/
 data/
 models/
 outputs/

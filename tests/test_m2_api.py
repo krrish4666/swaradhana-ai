@@ -1,4 +1,4 @@
-"""M2 API and alignment-loader tests."""
+"""M2 API tests."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import numpy as np
 import soundfile as sf
 from fastapi.testclient import TestClient
 
-from backend.align import _load_alignment_model_safe
 from backend.api import create_app
 
 
@@ -23,7 +22,7 @@ def _write_test_wav(path: Path, duration_s: float = 1.0, sr: int = 16000) -> Non
 def test_upload_status_get_patch_and_range_audio(tmp_path):
     songs_dir = tmp_path / "songs"
 
-    def fake_runner(audio_path, lyrics, title, output_dir, song_id, config, progress_callback=None):
+    def fake_runner(audio_path, title, output_dir, song_id, config, progress_callback=None):
         if progress_callback:
             progress_callback("normalize", 10)
             progress_callback("separate", 50)
@@ -38,11 +37,9 @@ def test_upload_status_get_patch_and_range_audio(tmp_path):
             "sa_hz": None,
             "sa_candidates": [{"hz": 261.63, "score": 0.8}],
             "curve": {"hop_s": 0.01, "hz": [261.63] * 100},
-            "words": [
-                {"id": "w1", "line": 0, "text": "Sa", "roman": "Sa", "start": 0.1, "end": 0.8, "singer": None}
-            ],
+            "words": [],
             "notes": [
-                {"id": "n1", "word_id": "w1", "start": 0.1, "end": 0.8, "hz": 261.63}
+                {"id": "n1", "word_id": None, "start": 0.1, "end": 0.8, "hz": 261.63}
             ],
         }
         (output_dir / "song.json").write_text(json.dumps(song), encoding="utf-8")
@@ -56,7 +53,7 @@ def test_upload_status_get_patch_and_range_audio(tmp_path):
             resp = client.post(
                 "/api/songs",
                 files={"audio": ("clip.wav", fh, "audio/wav")},
-                data={"lyrics": "Sa", "title": "Test Clip"},
+                data={"title": "Test Clip"},
             )
         assert resp.status_code == 202
         song_id = resp.json()["id"]
@@ -110,43 +107,3 @@ def test_upload_status_get_patch_and_range_audio(tmp_path):
 
         r_bad = client.get(f"/api/songs/{song_id}/audio?track=invalid")
         assert r_bad.status_code == 400
-
-
-def test_alignment_loader_uses_local_folder_when_present(monkeypatch, tmp_path):
-    local_dir = tmp_path / "alignment" / "MahmoudAshraf--mms-300m-1130-forced-aligner"
-    local_dir.mkdir(parents=True)
-    (local_dir / "config.json").write_text("{}", encoding="utf-8")
-
-    calls = []
-
-    class DummyModel:
-        def to(self, _device):
-            return self
-
-        def eval(self):
-            return self
-
-    def fake_model_from_pretrained(path, **kwargs):
-        calls.append(("model", path, kwargs))
-        return DummyModel()
-
-    def fake_tok_from_pretrained(path, **kwargs):
-        calls.append(("tok", path, kwargs))
-        return object()
-
-    import transformers
-
-    monkeypatch.setattr(transformers.AutoModelForCTC, "from_pretrained", staticmethod(fake_model_from_pretrained))
-    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", staticmethod(fake_tok_from_pretrained))
-
-    import torch
-
-    _load_alignment_model_safe("cpu", "MahmoudAshraf/mms-300m-1130-forced-aligner", torch.float32, cache_dir=tmp_path)
-    assert calls[0][1] == str(local_dir)
-    assert calls[0][2]["local_files_only"] is True
-
-    # Without local folder, falls back to standard from_pretrained(model_path)
-    calls.clear()
-    _load_alignment_model_safe("cpu", "MahmoudAshraf/mms-300m-1130-forced-aligner", torch.float32, cache_dir=tmp_path / "empty")
-    assert calls[0][1] == "MahmoudAshraf/mms-300m-1130-forced-aligner"
-    assert "local_files_only" not in calls[0][2]

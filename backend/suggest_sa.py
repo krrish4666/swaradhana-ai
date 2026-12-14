@@ -178,7 +178,6 @@ def _thaat_correlation_scores(dist: np.ndarray) -> np.ndarray:
 def suggest_sa_candidates(
     f0: np.ndarray,
     notes: list[dict],
-    words: list[dict] | None = None,
     bass_wav: Path | None = None,
     instrumental_wav: Path | None = None,
     hop_s: float = 0.01,
@@ -200,7 +199,6 @@ def suggest_sa_candidates(
         dur_scores /= dur_scores.sum()
 
     # 2. Long and phrase-ending vocal notes
-    word_line_map = {w["id"]: w.get("line") for w in (words or [])}
     phrase_scores = np.zeros(12, dtype=np.float64)
     for idx, note in enumerate(notes):
         hz = float(note["hz"])
@@ -213,14 +211,8 @@ def suggest_sa_candidates(
         gap_after = (
             float(notes[idx + 1]["start"]) - float(note["end"]) >= 0.35 if not is_last else True
         )
-        line_change = False
-        if not is_last and word_line_map:
-            cur_line = word_line_map.get(note.get("word_id"))
-            next_line = word_line_map.get(notes[idx + 1].get("word_id"))
-            if cur_line is not None and next_line is not None and cur_line != next_line:
-                line_change = True
 
-        phrase_weight = 3.0 if (is_last or gap_after or line_change) else 1.0
+        phrase_weight = 3.0 if (is_last or gap_after) else 1.0
         long_weight = dur ** 1.5
         phrase_scores[pc] += long_weight * phrase_weight
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import queue
-import re
 import threading
 import uuid
 from contextlib import asynccontextmanager
@@ -14,115 +13,32 @@ from typing import Any, Callable
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .chords_api import create_chords_router
 from .config import DEFAULT_SEPARATION_MODEL, PipelineConfig
+from .http_utils import atomic_write_json as _atomic_write_json
+from .http_utils import range_audio_response as _range_audio_response
 from .pipeline import run_pipeline
 
 ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".ogg"}
 ALLOWED_TRACKS = {"original", "vocals", "instrumental"}
-RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
 class SongPatch(BaseModel):
     sa_hz: float | None = Field(default=None)
     title: str | None = Field(default=None)
-    words: list[dict[str, Any]] | None = Field(default=None)
     notes: list[dict[str, Any]] | None = Field(default=None)
-
-
-def _atomic_write_json(path: Path, data: Any) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
-
-
-def _iter_file_range(path: Path, start: int, end: int, chunk_size: int = 65536):
-    with open(path, "rb") as fh:
-        fh.seek(start)
-        remaining = end - start + 1
-        while remaining > 0:
-            chunk = fh.read(min(chunk_size, remaining))
-            if not chunk:
-                break
-            remaining -= len(chunk)
-            yield chunk
-
-
-def _range_audio_response(path: Path, range_header: str | None) -> StreamingResponse:
-    file_size = path.stat().st_size
-    base_headers = {
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "no-cache",
-    }
-
-    if not range_header:
-        headers = {**base_headers, "Content-Length": str(file_size)}
-        return StreamingResponse(
-            _iter_file_range(path, 0, file_size - 1),
-            status_code=200,
-            media_type="audio/wav",
-            headers=headers,
-        )
-
-    match = RANGE_RE.match(range_header.strip())
-    if not match:
-        raise HTTPException(
-            status_code=416,
-            detail="Invalid Range header",
-            headers={"Content-Range": f"bytes */{file_size}"},
-        )
-
-    raw_start, raw_end = match.group(1), match.group(2)
-    if not raw_start and not raw_end:
-        raise HTTPException(
-            status_code=416,
-            detail="Empty Range header",
-            headers={"Content-Range": f"bytes */{file_size}"},
-        )
-
-    if not raw_start:
-        suffix_len = int(raw_end)
-        if suffix_len <= 0:
-            raise HTTPException(
-                status_code=416,
-                detail="Invalid suffix length",
-                headers={"Content-Range": f"bytes */{file_size}"},
-            )
-        start = max(0, file_size - suffix_len)
-        end = file_size - 1
-    else:
-        start = int(raw_start)
-        end = int(raw_end) if raw_end else file_size - 1
-
-    if start >= file_size or end < start or start < 0:
-        raise HTTPException(
-            status_code=416,
-            detail="Requested range not satisfiable",
-            headers={"Content-Range": f"bytes */{file_size}"},
-        )
-    end = min(end, file_size - 1)
-    content_length = end - start + 1
-
-    headers = {
-        **base_headers,
-        "Content-Range": f"bytes {start}-{end}/{file_size}",
-        "Content-Length": str(content_length),
-    }
-    return StreamingResponse(
-        _iter_file_range(path, start, end),
-        status_code=206,
-        media_type="audio/wav",
-        headers=headers,
-    )
 
 
 def create_app(
     songs_dir: Path | None = None,
     pipeline_runner: Callable[..., Any] | None = None,
     web_dist_dir: Path | None = None,
+    chords_dir: Path | None = None,
+    chords_analyzer: Callable[..., Any] | None = None,
 ) -> FastAPI:
     resolved_songs_dir = (
         Path(songs_dir).resolve()
@@ -158,11 +74,9 @@ def create_app(
                 set_job_state(song_id, status="processing", stage="normalize", progress=0, error=None)
                 cfg = PipelineConfig(
                     separation_model=job.get("separation_model") or DEFAULT_SEPARATION_MODEL,
-                    language=job.get("language") or "hin",
                 )
                 runner(
                     audio_path=job["audio_path"],
-                    lyrics=job["lyrics"],
                     title=job.get("title"),
                     output_dir=song_dir,
                     song_id=song_id,
@@ -232,10 +146,8 @@ def create_app(
     @app.post("/api/songs")
     async def upload_song(
         audio: UploadFile = File(...),
-        lyrics: str = Form(""),
         title: str | None = Form(None),
         separation_model: str | None = Form(None),
-        language: str = Form("hin"),
     ):
         orig_name = audio.filename or "upload.wav"
         ext = Path(orig_name).suffix.lower() or ".wav"
@@ -261,10 +173,8 @@ def create_app(
             {
                 "song_id": song_id,
                 "audio_path": upload_path,
-                "lyrics": lyrics,
                 "title": resolved_title,
                 "separation_model": separation_model,
-                "language": language,
             }
         )
         return JSONResponse({"id": song_id}, status_code=202)
@@ -320,6 +230,10 @@ def create_app(
         if not audio_file.exists():
             raise HTTPException(status_code=404, detail=f"Track {track!r} not found for {song_id!r}.")
         return _range_audio_response(audio_file, request.headers.get("range"))
+
+    app.include_router(
+        create_chords_router(chords_dir=chords_dir, analyzer=chords_analyzer)
+    )
 
     dist_path = web_dist_dir or (Path(__file__).resolve().parent.parent / "web" / "dist")
     if dist_path.exists():

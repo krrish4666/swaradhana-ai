@@ -10,8 +10,6 @@ from pathlib import Path
 
 import numpy as np
 
-from .align import align_lyrics
-from .attach import attach_notes_to_words
 from .clean import clean_pitch_curve
 from .config import PipelineConfig
 from .device import resolve_device
@@ -35,14 +33,13 @@ class PipelineResult:
 
 def run_pipeline(
     audio_path: str | Path,
-    lyrics: str,
     title: str | None = None,
     output_dir: str | Path | None = None,
     song_id: str | None = None,
     config: PipelineConfig | None = None,
     progress_callback=None,
 ) -> PipelineResult:
-    """Run all 8 processing stages and write song.json into the song folder."""
+    """Run audio-to-Sargam processing stages and write song.json into the song folder."""
     cfg = config or PipelineConfig()
     in_path = Path(audio_path).expanduser().resolve()
     resolved_id = song_id or uuid.uuid4().hex[:8]
@@ -114,9 +111,9 @@ def run_pipeline(
     timings["clean"] = round(time.perf_counter() - t0, 3)
 
     # 5. Segment notes
-    _notify("segment", 68)
+    _notify("segment", 75)
     t0 = time.perf_counter()
-    raw_notes = segment_notes(
+    notes = segment_notes(
         clean_f0,
         hop_s=cfg.hop_s,
         shift_semitones=cfg.note_shift_semitones,
@@ -126,35 +123,12 @@ def run_pipeline(
     )
     timings["segment"] = round(time.perf_counter() - t0, 3)
 
-    # 6. Align words
-    _notify("align", 75)
-    t0 = time.perf_counter()
-    words = align_lyrics(
-        sep.vocals_wav,
-        lyrics,
-        song_dir=song_dir,
-        device=device,
-        language=cfg.language,
-        romanize=cfg.romanize,
-        alignment_model=cfg.alignment_model,
-        model_cache_dir=cfg.model_cache_dir,
-        force=cfg.force,
-    )
-    timings["align"] = round(time.perf_counter() - t0, 3)
-
-    # 7. Attach notes to words
-    _notify("attach", 90)
-    t0 = time.perf_counter()
-    notes = attach_notes_to_words(raw_notes, words)
-    timings["attach"] = round(time.perf_counter() - t0, 3)
-
-    # 8. Key / Tonic Finder (auto-set detected Sa)
-    _notify("suggest_sa", 95)
+    # 6. Key / Tonic Finder (auto-set detected Sa)
+    _notify("suggest_sa", 90)
     t0 = time.perf_counter()
     sa_candidates = suggest_sa_candidates(
         clean_f0,
         notes,
-        words=words,
         bass_wav=sep.bass_wav,
         instrumental_wav=sep.instrumental_wav,
         hop_s=cfg.hop_s,
@@ -173,7 +147,7 @@ def run_pipeline(
         "sa_hz": detected_sa_hz,
         "sa_candidates": sa_candidates,
         "curve": {"hop_s": cfg.hop_s, "hz": curve_hz},
-        "words": words,
+        "words": [],
         "notes": notes,
     }
 
