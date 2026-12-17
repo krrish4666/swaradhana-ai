@@ -49,6 +49,11 @@ export interface RenderTelemetry {
   noteHitBoxes: NoteHitBox[];
 }
 
+export interface TimeRange {
+  start: number;
+  end: number;
+}
+
 export interface RenderParams {
   width: number;
   height: number;
@@ -62,6 +67,8 @@ export interface RenderParams {
   showFullLine: boolean;
   showPitchCurve: boolean;
   loopNoteId: string | null;
+  loopRegion?: TimeRange | null;
+  dragSelection?: TimeRange | null;
   pixelsPerSecond: number;
   scrollLeft: number;
   scrollTop: number;
@@ -150,6 +157,8 @@ export function renderVisualizerFrame(
     showFullLine,
     showPitchCurve,
     loopNoteId,
+    loopRegion,
+    dragSelection,
     pixelsPerSecond,
     scrollLeft,
     scrollTop,
@@ -272,6 +281,26 @@ export function renderVisualizerFrame(
   ctx.beginPath();
   ctx.rect(plotLeft, AXIS_TOP_PAD, plotW, plotH);
   ctx.clip();
+
+  const bandTop = AXIS_TOP_PAD;
+  const bandBottom = Math.min(H, Math.max(plotBottom, AXIS_TOP_PAD + plotH));
+  const bandHeight = Math.max(0, bandBottom - bandTop);
+
+  const activeBand = dragSelection ?? loopRegion ?? null;
+  if (activeBand && bandHeight > 0 && activeBand.end > activeBand.start) {
+    const bx1 = timeToX(activeBand.start);
+    const bx2 = timeToX(activeBand.end);
+    if (bx2 >= plotLeft && bx1 <= plotRight) {
+      const drawX1 = Math.max(plotLeft, bx1);
+      const drawX2 = Math.min(plotRight, bx2);
+      if (drawX2 > drawX1) {
+        ctx.fillStyle = dragSelection
+          ? "rgba(29, 185, 84, 0.2)"
+          : "rgba(29, 185, 84, 0.12)";
+        ctx.fillRect(drawX1, bandTop, drawX2 - drawX1, bandHeight);
+      }
+    }
+  }
 
   const noteHitBoxes: NoteHitBox[] = [];
 
@@ -622,6 +651,60 @@ export function renderVisualizerFrame(
       chosenRect.x + chosenRect.w / 2,
       chosenRect.y + chosenRect.h / 2
     );
+  }
+
+  if (activeBand && bandHeight > 0 && activeBand.end > activeBand.start) {
+    const bx1 = timeToX(activeBand.start);
+    const bx2 = timeToX(activeBand.end);
+    if (bx2 >= plotLeft && bx1 <= plotRight) {
+      const isDragging = Boolean(dragSelection);
+      const edgeColor = isDragging ? "#4ade80" : "#1db954";
+      ctx.save();
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = isDragging ? 2 : 1.75;
+      if (isDragging) {
+        ctx.setLineDash([5, 4]);
+      }
+
+      for (const edgeX of [bx1, bx2]) {
+        if (edgeX >= plotLeft - 2 && edgeX <= plotRight + 2) {
+          ctx.beginPath();
+          ctx.moveTo(edgeX, bandTop);
+          ctx.lineTo(edgeX, bandBottom);
+          ctx.stroke();
+
+          if (!isDragging) {
+            ctx.fillStyle = edgeColor;
+            ctx.fillRect(edgeX - 2.5, bandTop + Math.min(36, bandHeight * 0.15), 5, 18);
+          }
+        }
+      }
+      ctx.setLineDash([]);
+
+      const spanSec = activeBand.end - activeBand.start;
+      const badgeText = `${activeBand.start.toFixed(2)}s – ${activeBand.end.toFixed(2)}s (${spanSec.toFixed(2)}s)`;
+      ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      const textW = ctx.measureText(badgeText).width;
+      const pillW = textW + 14;
+      const pillH = 20;
+      const rawPillX = Math.max(bx1, plotLeft + 6);
+      const pillX = Math.min(plotRight - pillW - 6, Math.max(plotLeft + 6, rawPillX + 6));
+      const pillY = bandTop + 8;
+
+      ctx.fillStyle = "rgba(8, 13, 20, 0.88)";
+      ctx.strokeStyle = isDragging ? "rgba(74, 222, 128, 0.8)" : "rgba(29, 185, 84, 0.75)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#dcfce7";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeText, pillX + 7, pillY + pillH / 2 + 0.5);
+      ctx.restore();
+    }
   }
 
   const playT = Math.max(0, Math.min(currentTime, songDuration));

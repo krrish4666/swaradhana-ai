@@ -590,6 +590,18 @@ html, body, #root {
   cursor: grabbing;
 }
 
+.graph-canvas.selecting,
+.graph-canvas.selecting:hover,
+.graph-canvas.selecting:active {
+  cursor: crosshair;
+}
+
+.graph-canvas.resizing-edge,
+.graph-canvas.resizing-edge:hover,
+.graph-canvas.resizing-edge:active {
+  cursor: ew-resize;
+}
+
 .zoom-btn {
   display: flex;
   align-items: center;
@@ -728,6 +740,11 @@ html, body, #root {
   overflow-x: auto;
   overflow-y: hidden;
   padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.aligned-lyric-notes-scroller::-webkit-scrollbar {
+  display: none;
 }
 
 /* margin: 0 auto centers the paired columns when fitting viewport, and safely scrolls left-to-right on long lines */
@@ -812,13 +829,13 @@ html, body, #root {
   flex-shrink: 0;
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
-  padding: 4px 9px;
+  gap: 4px;
+  padding: 3px 6px;
   border-radius: var(--radius-sm);
   background: var(--bg-hover);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transition-fast);
@@ -847,7 +864,7 @@ html, body, #root {
 
 .chip-dev {
   font-family: "Noto Sans Devanagari", "Nirmala UI", sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 
@@ -861,7 +878,7 @@ html, body, #root {
 
 .chip-west {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -1820,10 +1837,48 @@ html, body, #root {
 .view-toggle:hover { background: var(--bg-hover); color: var(--text-primary); }
 .filter-chip.active,
 .filter-chip.active.gold,
+.filter-chip.active.green,
 .view-toggle.active {
   background: var(--bg-active);
   border-color: transparent;
   color: var(--accent-green);
+}
+
+.loop-region-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--radius-full);
+  background: rgba(29, 185, 84, 0.14);
+  border: 1px solid rgba(29, 185, 84, 0.45);
+  color: #dcfce7;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.loop-region-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #dcfce7;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.loop-region-clear:hover {
+  background: rgba(29, 185, 84, 0.45);
 }
 
 .current-phrase { background: none; padding: 0; color: var(--text-muted); }
@@ -1887,6 +1942,14 @@ html, body, #root {
 .sargam-chip { background: transparent; border-color: transparent; }
 .sargam-chip.is-current { box-shadow: none; }
 .sargam-chip.is-looped { border-color: var(--accent-gold); }
+.sargam-chip.is-region-looped {
+  background: rgba(29, 185, 84, 0.14);
+  border-color: rgba(29, 185, 84, 0.55);
+}
+.sargam-chip.is-current.is-region-looped {
+  background: rgba(251, 113, 133, 0.22);
+  border-color: var(--accent-coral);
+}
 
 /* Player: full-width scrubber on top, controls below */
 .bottom-bar {

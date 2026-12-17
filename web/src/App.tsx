@@ -4,6 +4,7 @@ import {
   renderVisualizerFrame,
   type NoteHitBox,
   type RenderTelemetry,
+  type TimeRange,
   ROW_HEIGHT,
   AXIS_TOP_PAD,
   AXIS_BOTTOM_PAD,
@@ -176,16 +177,22 @@ export function App() {
   const [showFullLine, setShowFullLine] = useState(false);
   const [showPitchCurve, setShowPitchCurve] = useState(true);
   const [loopNoteId, setLoopNoteId] = useState<string | null>(null);
+  const [loopRegion, setLoopRegion] = useState<TimeRange | null>(null);
+  const [dragSelection, setDragSelection] = useState<TimeRange | null>(null);
+  const [selectLoopMode, setSelectLoopMode] = useState(false);
+  const [isRegionDragging, setIsRegionDragging] = useState(false);
+  const [hoverEdge, setHoverEdge] = useState<"start" | "end" | null>(null);
 
   // Timeline zoom, scroll & auto-follow state
   const [pixelsPerSecond, setPixelsPerSecond] = useState(90);
   const [scrollTop, setScrollTop] = useState(0);
-  const [autoFollow, setAutoFollow] = useState(true);
+  const [autoFollow, setAutoFollow] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
 
   // Viewport & menu refs
   const graphViewportRef = useRef<HTMLDivElement | null>(null);
   const canvasWrapperRef = useRef<HTMLDivElement | null>(null);
+  const stripScrollerRef = useRef<HTMLDivElement | null>(null);
   const activeChipRef = useRef<HTMLButtonElement | null>(null);
   const songsMenuRef = useRef<HTMLDivElement | null>(null);
   const playerMenuRef = useRef<HTMLDivElement | null>(null);
@@ -201,6 +208,9 @@ export function App() {
   const isPanningRef = useRef(false);
   const didDragPanRef = useRef(false);
   const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const regionDragRef = useRef<{ anchorTime: number; startX: number; isResize: boolean } | null>(null);
+  const didRegionDragRef = useRef(false);
+  const dragSelectionRef = useRef<TimeRange | null>(null);
 
   const fetchSongsList = useCallback(async () => {
     try {
@@ -276,8 +286,11 @@ export function App() {
       setDuration(loaded.duration);
       setIsPlaying(false);
       setLoopNoteId(null);
+      setLoopRegion(null);
+      setDragSelection(null);
+      dragSelectionRef.current = null;
       setPixelsPerSecond(90);
-      setAutoFollow(true);
+      setAutoFollow(false);
       setIsSongsMenuOpen(false);
     } catch (err) {
       setUiError(err instanceof Error ? err.message : "Failed to load song");
@@ -563,14 +576,40 @@ export function App() {
     wrapper.scrollTo({ top: targetTop, behavior: "smooth" });
   }, [activeLineIndex, song, autoFollow, activeLineNotes, pitchRange.maxMidi, canvasHeight, plotHeight]);
 
-  // Auto-scroll active Sargam node pill into center of bottom strip
-  useEffect(() => {
-    activeChipRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
+  const scrollStripToActiveChip = useCallback(
+    (behavior: ScrollBehavior = "auto", forceAlign = false) => {
+      const container = stripScrollerRef.current;
+      const chip = activeChipRef.current;
+      if (!container || !chip) return;
+
+      const edgePad = 24;
+      const cRect = container.getBoundingClientRect();
+      const chipRect = chip.getBoundingClientRect();
+      const clippedLeft = chipRect.left < cRect.left + edgePad;
+      const clippedRight = chipRect.right > cRect.right - edgePad;
+
+      if (!forceAlign && !clippedLeft && !clippedRight) return;
+
+      const targetLeft = Math.max(
+        0,
+        container.scrollLeft + (chipRect.left - cRect.left) - edgePad
+      );
+      container.scrollTo({ left: targetLeft, behavior });
+    },
+    []
+  );
+
+  const jumpToPlayhead = useCallback(() => {
+    setAutoFollow(false);
+    requestAnimationFrame(() => {
+      const wrapper = canvasWrapperRef.current;
+      if (wrapper && song) {
+        const t = audioRef.current?.currentTime ?? currentTime;
+        wrapper.scrollLeft = Math.max(0, t * pixelsPerSecond - plotWidth * 0.2);
+        drawFrame(t);
+      }
     });
-  }, [currentActiveNote?.id]);
+  }, [song, currentTime, pixelsPerSecond, plotWidth]);
 
   const drawFrame = useCallback(
     (timeOverride?: number) => {
@@ -610,6 +649,8 @@ export function App() {
         showFullLine,
         showPitchCurve,
         loopNoteId,
+        loopRegion,
+        dragSelection,
         pixelsPerSecond,
         scrollLeft: curScrollLeft,
         scrollTop: curScrollTop,
@@ -652,6 +693,8 @@ export function App() {
       showFullLine,
       showPitchCurve,
       loopNoteId,
+      loopRegion,
+      dragSelection,
       pixelsPerSecond,
     ]
   );
@@ -679,7 +722,11 @@ export function App() {
     const tick = () => {
       const audio = audioRef.current;
       if (audio) {
-        if (loopNote && audio.currentTime >= loopNote.end) {
+        if (loopRegion) {
+          if (audio.currentTime >= loopRegion.end || audio.currentTime < loopRegion.start - 0.05) {
+            audio.currentTime = loopRegion.start;
+          }
+        } else if (loopNote && audio.currentTime >= loopNote.end) {
           audio.currentTime = loopNote.start;
         }
         const t = audio.currentTime;
@@ -704,13 +751,17 @@ export function App() {
         rafRef.current = null;
       }
     };
-  }, [isPlaying, loopNote, drawFrame, autoFollow, plotWidth, pixelsPerSecond, song]);
+  }, [isPlaying, loopNote, loopRegion, drawFrame, autoFollow, plotWidth, pixelsPerSecond, song]);
 
   const togglePlay = useCallback(async () => {
     const audio = audioRef.current;
     if (!audio || !audioSrc) return;
     if (audio.paused) {
-      if (loopNote && (audio.currentTime < loopNote.start || audio.currentTime > loopNote.end)) {
+      if (loopRegion) {
+        if (audio.currentTime < loopRegion.start || audio.currentTime > loopRegion.end) {
+          audio.currentTime = loopRegion.start;
+        }
+      } else if (loopNote && (audio.currentTime < loopNote.start || audio.currentTime > loopNote.end)) {
         audio.currentTime = loopNote.start;
       }
       try {
@@ -724,7 +775,7 @@ export function App() {
       setIsPlaying(false);
       drawFrame(audio.currentTime);
     }
-  }, [audioSrc, loopNote, drawFrame]);
+  }, [audioSrc, loopNote, loopRegion, drawFrame]);
 
   const handleSeek = useCallback(
     (newTime: number) => {
@@ -756,6 +807,7 @@ export function App() {
     (note: Note | null, enableLoop = false) => {
       if (!note) return;
       if (enableLoop || loopNoteId !== null) {
+        setLoopRegion(null);
         setLoopNoteId(note.id);
       }
       handleSeek(note.start);
@@ -782,6 +834,9 @@ export function App() {
 
   const clearLoop = useCallback(() => {
     setLoopNoteId(null);
+    setLoopRegion(null);
+    setDragSelection(null);
+    dragSelectionRef.current = null;
   }, []);
 
   const zoomIn = useCallback(() => {
@@ -794,7 +849,7 @@ export function App() {
 
   const resetZoom = useCallback(() => {
     setPixelsPerSecond(90);
-    setAutoFollow(true);
+    setAutoFollow(false);
     centerVerticalPitch();
   }, [centerVerticalPitch]);
 
@@ -834,11 +889,123 @@ export function App() {
     return () => wrapper.removeEventListener("wheel", onWheel);
   }, [song, pixelsPerSecond, plotWidth, drawFrame]);
 
-  // Click-and-drag 2D panning on canvas background
+  const clientXToTime = useCallback(
+    (clientX: number): number => {
+      const canvas = canvasRef.current;
+      const wrapper = canvasWrapperRef.current;
+      if (!canvas || !wrapper || !song) return 0;
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const t = (x - Y_AXIS_WIDTH + wrapper.scrollLeft) / pixelsPerSecond;
+      return Math.max(0, Math.min(song.duration, t));
+    },
+    [song, pixelsPerSecond]
+  );
+
+  // Global mousemove/mouseup tracking while dragging an A-B region or handle
+  useEffect(() => {
+    if (!isRegionDragging) return;
+
+    const onMove = (e: MouseEvent) => {
+      const drag = regionDragRef.current;
+      if (!drag) return;
+      const movePx = Math.abs(e.clientX - drag.startX);
+      if (movePx > (drag.isResize ? 2 : 4)) {
+        didRegionDragRef.current = true;
+      }
+      const curT = clientXToTime(e.clientX);
+      const nextSel: TimeRange = {
+        start: Math.min(drag.anchorTime, curT),
+        end: Math.max(drag.anchorTime, curT),
+      };
+      dragSelectionRef.current = nextSel;
+      setDragSelection(nextSel);
+    };
+
+    const onUp = () => {
+      const drag = regionDragRef.current;
+      const sel = dragSelectionRef.current;
+      regionDragRef.current = null;
+      dragSelectionRef.current = null;
+      setDragSelection(null);
+      setIsRegionDragging(false);
+
+      const minSpan = drag?.isResize ? 0.1 : 0.15;
+      if (didRegionDragRef.current && sel && sel.end - sel.start >= minSpan) {
+        const nextRegion: TimeRange = {
+          start: Number(sel.start.toFixed(3)),
+          end: Number(sel.end.toFixed(3)),
+        };
+        setLoopRegion(nextRegion);
+        setLoopNoteId(null);
+
+        const audio = audioRef.current;
+        setCurrentTime(nextRegion.start);
+        if (audio) {
+          audio.currentTime = nextRegion.start;
+          if (audioSrc && audio.paused) {
+            audio.play().then(() => setIsPlaying(true)).catch(() => {});
+          }
+        }
+        drawFrame(nextRegion.start);
+      }
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [isRegionDragging, clientXToTime, audioSrc, drawFrame]);
+
+  // Click-and-drag 2D panning or Shift/Select-Mode A-B region selection
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
       const wrapper = canvasWrapperRef.current;
-      if (!song || !wrapper) return;
+      const canvas = canvasRef.current;
+      if (!song || !wrapper || !canvas) return;
+
+      if (e.button === 0) {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+
+        if (!e.shiftKey && loopRegion) {
+          const startEdgeX = Y_AXIS_WIDTH + loopRegion.start * pixelsPerSecond - wrapper.scrollLeft;
+          const endEdgeX = Y_AXIS_WIDTH + loopRegion.end * pixelsPerSecond - wrapper.scrollLeft;
+          if (Math.abs(x - startEdgeX) <= 7) {
+            regionDragRef.current = { anchorTime: loopRegion.end, startX: e.clientX, isResize: true };
+            didRegionDragRef.current = false;
+            dragSelectionRef.current = { ...loopRegion };
+            setDragSelection({ ...loopRegion });
+            setIsRegionDragging(true);
+            setAutoFollow(false);
+            return;
+          }
+          if (Math.abs(x - endEdgeX) <= 7) {
+            regionDragRef.current = { anchorTime: loopRegion.start, startX: e.clientX, isResize: true };
+            didRegionDragRef.current = false;
+            dragSelectionRef.current = { ...loopRegion };
+            setDragSelection({ ...loopRegion });
+            setIsRegionDragging(true);
+            setAutoFollow(false);
+            return;
+          }
+        }
+
+        if (e.shiftKey || selectLoopMode) {
+          const anchorTime = clientXToTime(e.clientX);
+          regionDragRef.current = { anchorTime, startX: e.clientX, isResize: false };
+          didRegionDragRef.current = false;
+          const initialSel: TimeRange = { start: anchorTime, end: anchorTime };
+          dragSelectionRef.current = initialSel;
+          setDragSelection(initialSel);
+          setIsRegionDragging(true);
+          setAutoFollow(false);
+          return;
+        }
+      }
+
       if (e.button === 0 || e.button === 1) {
         panStartRef.current = {
           x: e.clientX,
@@ -850,13 +1017,37 @@ export function App() {
         didDragPanRef.current = false;
       }
     },
-    [song]
+    [song, loopRegion, pixelsPerSecond, selectLoopMode, clientXToTime]
   );
 
   const handleMouseMove = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
       const wrapper = canvasWrapperRef.current;
-      if (!isPanningRef.current || !panStartRef.current || !wrapper) return;
+      const canvas = canvasRef.current;
+      if (!wrapper || !canvas) return;
+
+      if (regionDragRef.current) return;
+
+      if (!isPanningRef.current) {
+        if (loopRegion) {
+          const rect = canvas.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const startEdgeX = Y_AXIS_WIDTH + loopRegion.start * pixelsPerSecond - wrapper.scrollLeft;
+          const endEdgeX = Y_AXIS_WIDTH + loopRegion.end * pixelsPerSecond - wrapper.scrollLeft;
+          if (Math.abs(x - startEdgeX) <= 7) {
+            setHoverEdge("start");
+          } else if (Math.abs(x - endEdgeX) <= 7) {
+            setHoverEdge("end");
+          } else if (hoverEdge !== null) {
+            setHoverEdge(null);
+          }
+        } else if (hoverEdge !== null) {
+          setHoverEdge(null);
+        }
+        return;
+      }
+
+      if (!panStartRef.current) return;
       const dx = e.clientX - panStartRef.current.x;
       const dy = e.clientY - panStartRef.current.y;
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
@@ -869,7 +1060,7 @@ export function App() {
         wrapper.scrollTop = panStartRef.current.scrollTop - dy;
       }
     },
-    []
+    [loopRegion, pixelsPerSecond, hoverEdge]
   );
 
   const handleMouseUp = useCallback(() => {
@@ -916,9 +1107,14 @@ export function App() {
       } else if (e.code === "ArrowRight") {
         e.preventDefault();
         handleStepNote(1);
-      } else if (e.code === "KeyF") {
+      } else if (e.code === "KeyF" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        setAutoFollow((v) => !v);
+        jumpToPlayhead();
+      } else if (e.code === "KeyC" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        requestAnimationFrame(() => {
+          scrollStripToActiveChip("auto", true);
+        });
       } else if (e.code === "KeyR") {
         e.preventDefault();
         resetZoom();
@@ -939,6 +1135,8 @@ export function App() {
     togglePlay,
     handleStepNote,
     clearLoop,
+    jumpToPlayhead,
+    scrollStripToActiveChip,
     resetZoom,
     zoomIn,
     zoomOut,
@@ -946,10 +1144,12 @@ export function App() {
 
   const handleCanvasClick = useCallback(
     async (e: React.MouseEvent<HTMLCanvasElement>) => {
-      if (didDragPanRef.current) {
+      if (didDragPanRef.current || didRegionDragRef.current) {
         didDragPanRef.current = false;
+        didRegionDragRef.current = false;
         return;
       }
+      if (selectLoopMode) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
@@ -976,6 +1176,7 @@ export function App() {
         return;
       }
 
+      setLoopRegion(null);
       if (loopNoteId === hit.note.id) {
         setLoopNoteId(null);
         return;
@@ -993,7 +1194,7 @@ export function App() {
         }
       }
     },
-    [loopNoteId, handleSeek, audioSrc]
+    [selectLoopMode, loopNoteId, handleSeek, audioSrc]
   );
 
   const handleTrackSwitch = (nextTrack: TrackName) => {
@@ -1035,6 +1236,7 @@ export function App() {
   const handleChipClick = useCallback(
     (note: Note, e: React.MouseEvent<HTMLButtonElement>) => {
       if (e.shiftKey || loopNoteId === note.id) {
+        setLoopRegion(null);
         setLoopNoteId((prev) => (prev === note.id ? null : note.id));
       }
       handleSeek(note.start);
@@ -1272,6 +1474,37 @@ export function App() {
                 </button>
               </Tooltip>
 
+              <Tooltip
+                label={`A–B Loop select mode (${selectLoopMode ? "ON" : "OFF"}) — or hold Shift + Drag`}
+                placement="bottom"
+              >
+                <button
+                  type="button"
+                  className={`filter-chip ${selectLoopMode ? "active green" : ""}`}
+                  onClick={() => setSelectLoopMode((v) => !v)}
+                  data-testid="toggle-ab-loop"
+                >
+                  A–B Loop
+                </button>
+              </Tooltip>
+
+              {loopRegion && (
+                <span className="loop-region-pill" data-testid="loop-region-pill">
+                  <span>
+                    {loopRegion.start.toFixed(2)}s – {loopRegion.end.toFixed(2)}s
+                  </span>
+                  <button
+                    type="button"
+                    className="loop-region-clear"
+                    onClick={clearLoop}
+                    aria-label="Clear loop region"
+                    title="Clear A–B loop (Esc)"
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
+
               <span className="toolbar-divider" aria-hidden="true" />
 
               <Tooltip label="Zoom Out (Ctrl/Cmd + -)" placement="bottom">
@@ -1290,15 +1523,15 @@ export function App() {
                 </button>
               </Tooltip>
               <Tooltip
-                label={`Auto-follow playhead ${autoFollow ? "(ON — F)" : "(OFF — F)"}`}
+                label="Jump graph to playhead (F) · C for strip"
                 placement="bottom"
                 align="right"
               >
                 <button
                   type="button"
-                  className={`view-toggle ${autoFollow ? "active" : ""}`}
-                  onClick={() => setAutoFollow((v) => !v)}
-                  aria-label="Toggle Auto-follow"
+                  className="view-toggle"
+                  onClick={jumpToPlayhead}
+                  aria-label="Jump graph to playhead"
                 >
                   <svg
                     width="16"
@@ -1460,10 +1693,15 @@ export function App() {
                       onMouseDown={handleMouseDown}
                       onMouseMove={handleMouseMove}
                       onMouseUp={handleMouseUp}
-                      onMouseLeave={handleMouseUp}
+                      onMouseLeave={() => {
+                        setHoverEdge(null);
+                        if (!isRegionDragging) handleMouseUp();
+                      }}
                       onMouseDownCapture={(e) => e.button === 1 && e.preventDefault()}
                       data-testid="sargam-canvas"
-                      className={`graph-canvas ${isPanning ? "panning" : ""}`}
+                      className={`graph-canvas ${isPanning ? "panning" : ""} ${
+                        hoverEdge ? "resizing-edge" : selectLoopMode || isRegionDragging ? "selecting" : ""
+                      }`}
                       tabIndex={0}
                       aria-label="Sargam pitch timeline"
                     />
@@ -1509,7 +1747,12 @@ export function App() {
                 </span>
               </div>
 
-              <div className="aligned-lyric-notes-scroller" role="list" aria-label="Aligned lyrics and Sargam sequence">
+              <div
+                className="aligned-lyric-notes-scroller"
+                ref={stripScrollerRef}
+                role="list"
+                aria-label="Aligned lyrics and Sargam sequence"
+              >
                 <div className="aligned-lyric-notes-track">
                   {wordNoteGroups.map((group, gIdx) => {
                     const isWordSinging =
@@ -1539,6 +1782,10 @@ export function App() {
                               const isCurrent = currentActiveNote?.id === note.id;
                               const isPast = note.end < currentTime;
                               const isLooped = loopNoteId === note.id;
+                              const isInLoopRegion =
+                                loopRegion !== null &&
+                                note.end > loopRegion.start + 0.01 &&
+                                note.start < loopRegion.end - 0.01;
                               const formatted = formatNoteSargam(note.hz, saHz);
                               return (
                                 <button
@@ -1548,7 +1795,9 @@ export function App() {
                                   onClick={(e) => handleChipClick(note, e)}
                                   className={`sargam-chip ${isCurrent ? "is-current" : ""} ${
                                     isPast ? "is-past" : ""
-                                  } ${isLooped ? "is-looped" : ""}`}
+                                  } ${isLooped ? "is-looped" : ""} ${
+                                    isInLoopRegion ? "is-region-looped" : ""
+                                  }`}
                                   title={`${formatted.latin} (${formatted.devanagari} • ${formatted.western}) — Click to seek, Shift+Click to loop`}
                                 >
                                   <span className="chip-dev">{formatted.devanagari}</span>
@@ -1602,6 +1851,11 @@ export function App() {
             drawFrame(t);
           }}
           onEnded={() => {
+            if (loopRegion && audioRef.current) {
+              audioRef.current.currentTime = loopRegion.start;
+              audioRef.current.play().catch(() => setIsPlaying(false));
+              return;
+            }
             if (loopNote && audioRef.current) {
               audioRef.current.currentTime = loopNote.start;
               audioRef.current.play().catch(() => setIsPlaying(false));
@@ -1644,9 +1898,9 @@ export function App() {
             <Tooltip label="Unloop / Resume Continuous Flow (Esc)" placement="top" align="left">
               <button
                 type="button"
-                className={`transport-btn unloop-btn ${loopNoteId ? "active" : ""}`}
+                className={`transport-btn unloop-btn ${loopNoteId || loopRegion ? "active" : ""}`}
                 onClick={clearLoop}
-                disabled={!song || !loopNoteId}
+                disabled={!song || (!loopNoteId && !loopRegion)}
                 aria-label="Unloop"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
