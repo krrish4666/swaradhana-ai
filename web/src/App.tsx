@@ -19,6 +19,7 @@ import {
   midiToWestern,
   resolveDefaultSaHz,
 } from "./music";
+import { extractShapedNotes } from "./pitchShape";
 import type { Note, Song, SongStatus, SongSummary, TrackName } from "./types";
 
 declare global {
@@ -41,6 +42,7 @@ declare global {
 const DEVANAGARI_LABELS = ["सा", "रे", "रे", "ग", "ग", "म", "म'", "प", "ध", "ध", "नि", "नि"];
 const LATIN_SARGAM_LABELS = ["Sa", "re", "Re", "ga", "Ga", "Ma", "Ma'", "Pa", "dha", "Dha", "ni", "Ni"];
 const KOMAL_INDICES = new Set([1, 3, 8, 10]);
+const PLAYBACK_SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5] as const;
 
 interface LyricWordToken {
   text: string;
@@ -376,9 +378,21 @@ export function App() {
     return Math.max(plotWidth, Math.ceil(song.duration * pixelsPerSecond));
   }, [song, plotWidth, pixelsPerSecond]);
 
+  const displayNotes = useMemo(() => {
+    if (!song) return [];
+    if (!showPitchCurve || song.curve.hz.length === 0) return song.notes;
+    return extractShapedNotes({
+      hz: song.curve.hz,
+      hopS: song.curve.hop_s,
+      duration: song.duration,
+      saHz,
+      notes: song.notes,
+    });
+  }, [song, showPitchCurve, saHz]);
+
   const loopNote = useMemo(
-    () => (song && loopNoteId ? song.notes.find((n) => n.id === loopNoteId) ?? null : null),
-    [song, loopNoteId]
+    () => (loopNoteId ? displayNotes.find((n) => n.id === loopNoteId) ?? null : null),
+    [displayNotes, loopNoteId]
   );
 
   const filteredSongs = useMemo(() => {
@@ -397,15 +411,33 @@ export function App() {
 
   const activeLineNotes = useMemo(() => {
     if (!song || !activeScreen) return [];
-    return song.notes.filter(
+    return displayNotes.filter(
       (n) => n.hz > 0 && n.end >= activeScreen.start - 0.02 && n.start <= activeScreen.end + 0.02
     );
-  }, [song, activeScreen]);
+  }, [song, displayNotes, activeScreen]);
 
   const currentActiveNote = useMemo(
-    () => (song ? findActiveNote(song.notes, currentTime) : null),
-    [song, currentTime]
+    () => (song ? findActiveNote(displayNotes, currentTime) : null),
+    [song, displayNotes, currentTime]
   );
+
+  const activeDisplayMidi = useMemo(
+    () =>
+      currentActiveNote && currentActiveNote.hz > 0
+        ? Math.round(hzToFractionalMidi(currentActiveNote.hz))
+        : null,
+    [currentActiveNote]
+  );
+
+  const passedDisplayMidis = useMemo(() => {
+    const passed = new Set<number>();
+    for (const n of displayNotes) {
+      if (n.hz > 0 && n.start <= currentTime) {
+        passed.add(Math.round(hzToFractionalMidi(n.hz)));
+      }
+    }
+    return passed;
+  }, [displayNotes, currentTime]);
 
   const livePitchText = useMemo(() => {
     if (!song || !currentActiveNote || currentActiveNote.hz <= 0) return "—";
@@ -569,6 +601,7 @@ export function App() {
         width: logicalW,
         height: logicalH,
         song,
+        displayNotes,
         screens: canvasScreens,
         minMidi: pitchRange.minMidi,
         maxMidi: pitchRange.maxMidi,
@@ -609,6 +642,7 @@ export function App() {
     },
     [
       song,
+      displayNotes,
       plotWidth,
       plotHeight,
       canvasScreens,
@@ -732,9 +766,9 @@ export function App() {
   const handleStepNote = useCallback(
     (direction: -1 | 1) => {
       if (!song) return;
-      const curNote = findActiveNote(song.notes, currentTime);
+      const curNote = findActiveNote(displayNotes, currentTime);
       const target = findAdjacentNote(
-        song.notes,
+        displayNotes,
         currentTime,
         direction,
         loopNoteId ?? curNote?.id ?? null
@@ -743,7 +777,7 @@ export function App() {
         jumpToNote(target, loopNoteId !== null);
       }
     },
-    [song, currentTime, loopNoteId, jumpToNote]
+    [song, displayNotes, currentTime, loopNoteId, jumpToNote]
   );
 
   const clearLoop = useCallback(() => {
@@ -922,9 +956,21 @@ export function App() {
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
 
-      const hit = hitBoxesRef.current.find(
-        (b) => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 6 && y <= b.y + b.h + 6
-      );
+      let hit: NoteHitBox | null = null;
+      let bestDistSq = Infinity;
+      for (const b of hitBoxesRef.current) {
+        if (x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 6 && y <= b.y + b.h + 6) {
+          const innerLeft = Math.min(b.x + b.w / 2, b.x + 8);
+          const innerRight = Math.max(b.x + b.w / 2, b.x + b.w - 8);
+          const nearestX = Math.max(innerLeft, Math.min(innerRight, x));
+          const cy = b.y + b.h / 2;
+          const distSq = (x - nearestX) ** 2 + (y - cy) ** 2;
+          if (distSq < bestDistSq) {
+            bestDistSq = distSq;
+            hit = b;
+          }
+        }
+      }
       if (!hit) {
         setLoopNoteId(null);
         return;
@@ -1325,19 +1371,8 @@ export function App() {
                       const octaveOffset = Math.floor(st / 12);
                       const komal = KOMAL_INDICES.has(idx);
                       const devanagari = DEVANAGARI_LABELS[idx];
-                      const isActive = song.notes.some(
-                        (n) =>
-                          n.hz > 0 &&
-                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
-                          currentTime >= n.start &&
-                          currentTime <= n.end
-                      );
-                      const isPitched = song.notes.some(
-                        (n) =>
-                          n.hz > 0 &&
-                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
-                          n.start <= currentTime
-                      );
+                      const isActive = activeDisplayMidi === midi;
+                      const isPitched = passedDisplayMidis.has(midi);
                       return (
                         <div
                           key={midi}
@@ -1373,19 +1408,8 @@ export function App() {
                     {Array.from({ length: pitchRange.maxMidi - pitchRange.minMidi + 1 }, (_, i) => {
                       const midi = pitchRange.maxMidi - i;
                       const label = midiToWestern(midi);
-                      const isActive = song.notes.some(
-                        (n) =>
-                          n.hz > 0 &&
-                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
-                          currentTime >= n.start &&
-                          currentTime <= n.end
-                      );
-                      const isPitched = song.notes.some(
-                        (n) =>
-                          n.hz > 0 &&
-                          Math.round(hzToFractionalMidi(n.hz)) === midi &&
-                          n.start <= currentTime
-                      );
+                      const isActive = activeDisplayMidi === midi;
+                      const isPitched = passedDisplayMidis.has(midi);
                       return (
                         <div
                           key={midi}
@@ -1638,7 +1662,7 @@ export function App() {
                 type="button"
                 className="transport-btn prev-btn"
                 onClick={() => handleStepNote(-1)}
-                disabled={!song || song.notes.length === 0}
+                disabled={!song || displayNotes.length === 0}
                 aria-label="Previous Phrase"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -1674,7 +1698,7 @@ export function App() {
                 type="button"
                 className="transport-btn next-btn"
                 onClick={() => handleStepNote(1)}
-                disabled={!song || song.notes.length === 0}
+                disabled={!song || displayNotes.length === 0}
                 aria-label="Next Phrase"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -1690,10 +1714,10 @@ export function App() {
                 className={`transport-btn loop-btn ${loopNoteId ? "active" : ""}`}
                 onClick={() => {
                   if (!song) return;
-                  const curNote = findActiveNote(song.notes, currentTime);
+                  const curNote = findActiveNote(displayNotes, currentTime);
                   if (curNote) setLoopNoteId(curNote.id);
                 }}
-                disabled={!song || song.notes.length === 0}
+                disabled={!song || displayNotes.length === 0}
                 aria-label="Loop Current Phrase"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1777,7 +1801,7 @@ export function App() {
                 onChange={(e) => setSpeed(parseFloat(e.target.value))}
                 disabled={!song}
               >
-                {[0.5, 0.75, 1, 1.25, 1.5].map((s) => (
+                {PLAYBACK_SPEEDS.map((s) => (
                   <option key={s} value={s}>
                     {s}x
                   </option>
@@ -1871,7 +1895,7 @@ export function App() {
                     onChange={(e) => setSpeed(parseFloat(e.target.value))}
                     disabled={!song}
                   >
-                    {[0.5, 0.75, 1, 1.25, 1.5].map((s) => (
+                    {PLAYBACK_SPEEDS.map((s) => (
                       <option key={s} value={s}>
                         {s}x
                       </option>

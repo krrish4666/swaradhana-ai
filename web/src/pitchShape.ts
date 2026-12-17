@@ -2,6 +2,7 @@ import { hzToFractionalMidi } from "./music";
 import type { Note } from "./types";
 
 export interface ShapedAnchor {
+  id: string;
   start: number;
   end: number;
   dotTime: number;
@@ -20,6 +21,7 @@ export interface PitchSample {
 }
 
 export interface ShapedDot {
+  id: string;
   x: number;
   y: number;
   t: number;
@@ -319,6 +321,7 @@ export function extractLineAnchors(params: {
     const dotTime = isMurki ? (start + end) / 2 : start + Math.min(0.03, dur * 0.2);
 
     return {
+      id: `a${idx + 1}`,
       start,
       end,
       dotTime,
@@ -469,6 +472,7 @@ export function buildShapedCurve(params: {
     }
 
     dots.push({
+      id: a.id,
       x: dotX,
       y: targetY,
       t: a.dotTime,
@@ -535,4 +539,46 @@ export function buildShapedCurve(params: {
   }
 
   return { anchors, dots, points };
+}
+
+/**
+ * Derive discrete Note entries 1-to-1 from shaped pitch anchors so the progression strip,
+ * Y-axis highlights, and loop selection stay exact on rapid murki passages.
+ */
+export function extractShapedNotes(params: {
+  hz: number[];
+  hopS: number;
+  duration: number;
+  saHz: number;
+  notes: Note[];
+}): Note[] {
+  const { hz, hopS, duration, saHz, notes } = params;
+  if (hz.length === 0 || hopS <= 0 || duration <= 0) return notes;
+
+  const anchors = extractLineAnchors({
+    hz,
+    hopS,
+    startTime: 0,
+    endTime: duration,
+    saHz,
+    notes,
+  });
+  if (anchors.length === 0) return notes;
+
+  const saFrac = hzToFractionalMidi(saHz);
+  const clampedOffset = Math.max(-0.49, Math.min(0.49, saFrac - Math.round(saFrac)));
+  const noteById = new Map(notes.map((n) => [n.id, n]));
+
+  return anchors.map((a) => {
+    const start = Number(a.start.toFixed(3));
+    const end = Number(Math.max(start + 0.001, a.end).toFixed(3));
+    const hzVal = Number((440 * Math.pow(2, (a.targetMidi + clampedOffset - 69) / 12)).toFixed(2));
+    return {
+      id: a.id,
+      word_id: a.noteId ? noteById.get(a.noteId)?.word_id ?? null : null,
+      start,
+      end,
+      hz: hzVal,
+    };
+  });
 }

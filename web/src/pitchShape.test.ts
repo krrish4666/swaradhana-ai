@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildShapedCurve, extractLineAnchors } from "./pitchShape";
+import { hzToFractionalMidi } from "./music";
+import { buildShapedCurve, extractLineAnchors, extractShapedNotes } from "./pitchShape";
 
 describe("pitchShape", () => {
   it("flattens baseless pitch wobble into a single straight anchor", () => {
@@ -152,5 +153,49 @@ describe("pitchShape", () => {
     expect(diffs[diffs.length - 1]).toBe(0);
     // Should not create punch dots for all intermediate monotonic glide steps
     expect(anchors.length).toBeLessThanOrEqual(3);
+  });
+
+  it("maps rapid murki dots to unique display notes and matching targetMidis", () => {
+    const saHz = 293.48;
+    const hopS = 0.01;
+    const semi = (st: number) => saHz * Math.pow(2, st / 12);
+    // Rapid 50ms murki phrase: .Dha (-3) -> Sa (0) -> .Ni (-1) -> ga (+3) -> Sa (0)
+    const hz = [
+      ...Array(6).fill(semi(-3)),
+      ...Array(5).fill(semi(0)),
+      ...Array(5).fill(semi(-1)),
+      ...Array(6).fill(semi(3)),
+      ...Array(15).fill(semi(0)),
+    ];
+    const duration = hz.length * hopS;
+    const coarseNotes = [
+      { id: "n1", word_id: null, start: 0, end: duration, hz: semi(0) },
+    ];
+
+    const shapedNotes = extractShapedNotes({
+      hz,
+      hopS,
+      duration,
+      saHz,
+      notes: coarseNotes,
+    });
+    const shaped = buildShapedCurve({
+      hz,
+      hopS,
+      startTime: 0,
+      endTime: duration,
+      saHz,
+      notes: coarseNotes,
+      timeToX: (t) => t * 100,
+      midiToY: (m) => (72 - m) * 32,
+    });
+
+    expect(shapedNotes).toHaveLength(shaped.anchors.length);
+    expect(shapedNotes.length).toBe(5);
+    expect(new Set(shapedNotes.map((n) => n.id)).size).toBe(shapedNotes.length);
+    expect(shaped.dots.map((d) => d.id)).toEqual(shapedNotes.map((n) => n.id));
+    shapedNotes.forEach((n, idx) => {
+      expect(Math.round(hzToFractionalMidi(n.hz))).toBe(shaped.anchors[idx].targetMidi);
+    });
   });
 });

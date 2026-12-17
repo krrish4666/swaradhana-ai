@@ -53,6 +53,7 @@ export interface RenderParams {
   width: number;
   height: number;
   song: Song;
+  displayNotes?: Note[];
   screens: LineScreen[];
   minMidi: number;
   maxMidi: number;
@@ -140,6 +141,7 @@ export function renderVisualizerFrame(
     width: W,
     height: H,
     song,
+    displayNotes,
     screens,
     minMidi,
     maxMidi,
@@ -174,12 +176,13 @@ export function renderVisualizerFrame(
 
   const screen = findScreenForTime(screens, currentTime);
 
-  const activeNote = findActiveNote(song.notes, currentTime);
+  const effectiveNotes = displayNotes ?? song.notes;
+  const activeNote = findActiveNote(effectiveNotes, currentTime);
   const activeMidi =
     activeNote && activeNote.hz > 0 ? Math.round(hzToFractionalMidi(activeNote.hz)) : null;
 
   const drawCutoff = showFullLine ? songDuration : Math.min(currentTime, songDuration);
-  const lineNotes = song.notes.filter(
+  const lineNotes = effectiveNotes.filter(
     (n: Note) => n.end >= 0 && n.start <= songDuration
   );
   const visibleNotes = lineNotes.filter((n: Note) => n.start <= drawCutoff);
@@ -192,7 +195,7 @@ export function renderVisualizerFrame(
     startTime: 0,
     endTime: songDuration,
     saHz,
-    notes: lineNotes,
+    notes: song.notes,
     timeToX,
     midiToY,
   });
@@ -393,9 +396,10 @@ export function renderVisualizerFrame(
 
       const isActiveDot =
         currentTime >= dot.start - 0.03 && currentTime <= dot.end + 0.03;
-      const isLoopedDot = dot.noteId !== null && loopNoteId === dot.noteId;
+      const linkedNote =
+        noteById.get(dot.id) ?? (dot.noteId ? noteById.get(dot.noteId) : undefined);
+      const isLoopedDot = linkedNote !== undefined && loopNoteId === linkedNote.id;
 
-      const linkedNote = dot.noteId ? noteById.get(dot.noteId) : undefined;
       if (linkedNote) {
         noteHitBoxes.push({
           x: dot.x - 9,
@@ -496,7 +500,8 @@ export function renderVisualizerFrame(
       const nl = getRowLabel(a.targetMidi, saHz);
       const swaraLabel =
         nl.octaveOffset > 0 ? `${nl.swara}'` : nl.octaveOffset < 0 ? `.${nl.swara}` : nl.swara;
-      const linkedNote = a.noteId ? noteById.get(a.noteId) ?? null : null;
+      const linkedNote =
+        noteById.get(a.id) ?? (a.noteId ? noteById.get(a.noteId) : undefined) ?? null;
       labelTargets.push({
         start: Math.max(0, a.start),
         end: Math.min(drawCutoff, Math.max(a.start + 0.02, a.end)),
