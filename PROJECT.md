@@ -61,13 +61,13 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 │       ├── main.tsx         # Note Visualiser root mount
 │       ├── types.ts         # TypeScript interfaces matching song.json & API payloads
 │       ├── music.ts         # Swara math, line screens, active/adjacent note lookup
-│       ├── pitchShape.ts    # Visual curve shaping, murki punch dots, vibrato/wave analysis
-│       ├── canvasRenderer.ts# 2D Canvas frame renderer, axes, labels, progression strip
+│       ├── pitchShape.ts    # Visual curve shaping, murki punch dots, extractShapedNotes, vibrato/waves
+│       ├── canvasRenderer.ts# 2D Canvas frame renderer, axes, labels, A-B loop overlay, dots
 │       ├── tone.ts          # Web Audio API reference tone synthesizer
-│       ├── App.tsx          # Note Visualiser player state, RAF sync loop, drawer, controls
+│       ├── App.tsx          # Note Visualiser player state, RAF sync/looping, F/C jumps, controls
 │       ├── styles.css       # Dark landscape UI layout CSS for Note Visualiser
 │       ├── music.test.ts    # Vitest tests for Swara naming, screen building & note stepping
-│       ├── pitchShape.test.ts # Vitest tests for punch dots, vibrato, murki & curve rounding
+│       ├── pitchShape.test.ts # Vitest tests for punch dots, extractShapedNotes, vibrato & murki
 │       ├── chordFinderMain.tsx # Chord Finder root mount
 │       └── chordFinder/
 │           ├── ChordFinderPage.tsx   # Upload, history, <audio> RAF sync, Transpose & Beginner UI
@@ -187,8 +187,9 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 ### Note Visualiser (`web/src/App.tsx`, `music.ts`, `pitchShape.ts`, `canvasRenderer.ts`)
 - **Top Navigation Bar:** Brand link (`Swaradhana AI` → `/`), service tabs, song search, **Processed Songs** popover menu, and **Upload Music** modal (`POST /api/songs`, polling `/status` every `500 ms`).
 - **Zoomable Scrollable Timeline:** Virtual horizontal timeline (`25`–`320 px/s`, default `90 px/s`) paired with sticky DOM **Devanagari Left Y-Axis** and **Western Right Y-Axis** (`ROW_HEIGHT = 32 px`).
-- **Visual Pitch Shaping (`pitchShape.ts`) & Canvas (`canvasRenderer.ts`):** Light 3-frame filter, pitch hysteresis (`> 0.72 st` over `40 ms` or `> 1.15 st` over `20 ms`), murki punch dots (`dur <= 160 ms`), periodic vibrato detection (`3.2–9.5 Hz`, `rms >= 0.13 st`), quintic smootherstep S-curves, and non-overlapping floating swara labels.
-- **Sync & Keyboard Shortcuts:** HTML5 `<audio>` + `requestAnimationFrame` loop updates `canvasRenderer.ts` and `window.__SARGAM_SYNC__`. Supports `Space`, `←`/`→`, `F`, `R`, `Ctrl/Cmd + +/-`, and `Esc`.
+- **Visual Pitch Shaping (`pitchShape.ts`) & 1-to-1 Note Sync (`App.tsx`, `canvasRenderer.ts`):** Light 3-frame filter, pitch hysteresis (`> 0.72 st` over `40 ms` or `> 1.15 st` over `20 ms`), murki punch dots (`dur <= 160 ms`), periodic vibrato detection (`3.2–9.5 Hz`, `rms >= 0.13 st`), quintic smootherstep S-curves, and non-overlapping floating swara labels. `extractShapedNotes()` maps each `ShapedAnchor`/`ShapedDot` 1-to-1 (unique `a1`, `a2`, ... IDs) into `displayNotes` so rapid murkis appear in the Swara strip, trigger Y-axis/grid glows, and loop individually via nearest-hitbox distance selection.
+- **Custom A–B Region Loop (`canvasRenderer.ts`, `App.tsx`):** `Shift + Drag` or the `A–B Loop` toggle selects any `TimeRange` (`>= 0.15 s`) with `7 px` draggable edge handles, live timestamp badge, `.loop-region-pill` clear control, green `.is-region-looped` strip chips, and seamless RAF wrap/seek enforcement.
+- **Static Playback, Speeds & Shortcuts:** Defaults to static view (`autoFollow = false`) with `0.25x–1.5x` playback rates and decoupled one-shot catch-up shortcuts: `F` (jump graph canvas to playhead) and `C` (instant-snap bottom Swara strip to active chip), alongside `Space`, `←`/`→`, `R`, `Ctrl/Cmd + +/-`, and `Esc`. `window.__SARGAM_SYNC__` exposes frame telemetry.
 
 ### Chord Finder (`web/src/chordFinder/`)
 - **`chordUtils.ts`:** `transposeChord()` (`-11..+11`), `simplifyChord()`, `findOptimalCapo()` (`0..7` maximizing open chords), `computeDifficulty()`, and $O(\log n)$ `findActiveChordIndex()`.
@@ -244,6 +245,6 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 - `tests/test_m2_api.py` (1 test): verifies Note Visualiser FastAPI upload → background job polling → `song.json` fetch → `PATCH` persistence → HTTP `206`/`416` range streaming.
 - `tests/test_chords.py` (6 tests): verifies non-overlapping/overlapping BTC inference window starts, probability blending, chord label simplification & merging, Viterbi HMM blip smoothing, 170-class `BTC_model` forward shape, and `/api/chords/*` upload/list/get/HTTP-206 range streaming.
 - `web/src/music.test.ts` (5 tests): verifies `resolveDefaultSaHz`, swara naming (`Dha`/`ni`), line screen building, and `←`/`→` note stepping.
-- `web/src/pitchShape.test.ts` (5 tests): verifies wobble containment, periodic vibrato classification, rapid alternating murki dot extraction, monotonic glide suppression, and rounded transitions.
+- `web/src/pitchShape.test.ts` (6 tests): verifies wobble containment, periodic vibrato classification, rapid alternating murki dot extraction, monotonic glide suppression, rounded transitions, and 1-to-1 `extractShapedNotes` / unique `ShapedDot.id` mapping.
 - `web/src/chordFinder/chordUtils.test.ts` (4 tests): verifies chord transposition, Beginner Mode simplification, optimal capo solver + difficulty, and binary search lookup.
 - `web/src/chordFinder/chordDiagrams.test.ts` (2 tests): verifies note accuracy across 29 guitar chord voicings plus `maj7` normalization, slash chords, and Guitar/Keyboard SVG rendering.
