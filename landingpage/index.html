@@ -1,0 +1,5356 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Swaradhna — Making Music Easier</title>
+
+<meta name="description"
+content="Swaradhna makes music easier to learn, decode and practice.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+rel="stylesheet">
+
+<style>
+
+/* ==========================================================
+   01. DESIGN SYSTEM
+========================================================== */
+
+:root{
+
+  --mist:#fffff0;
+  --sand:#d9c3a9;
+  --clay:#bf9b7a;
+  --copper:#a67458;
+  --walnut:#734b34;
+
+  --paper:color-mix(in srgb,var(--mist) 50%,white);
+  --cream:color-mix(in srgb,var(--sand) 38%,white);
+  --deep:color-mix(in srgb,var(--walnut) 70%,black);
+  --text:color-mix(in srgb,var(--walnut) 80%,black);
+  --muted:color-mix(in srgb,var(--walnut) 82%,var(--mist));
+  --line:rgba(115,75,52,.19);
+
+  --serif:"Times New Roman",Times,serif;
+  --sans:"Poppins",sans-serif;
+
+  --ease:cubic-bezier(.22,1,.36,1);
+
+  --shadow:
+    0 3px 8px rgba(84,52,29,.05),
+    0 20px 45px rgba(84,52,29,.09),
+    0 45px 95px rgba(84,52,29,.08);
+
+}
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+}
+
+html{
+  scroll-padding-top:85px;
+}
+
+body{
+  background:var(--mist);
+  font-family:var(--sans);
+  font-weight:400;
+  color:var(--text);
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+
+a{
+  color:inherit;
+  text-decoration:none;
+}
+
+button{
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+  border:none;
+  background:none;
+}
+
+svg{
+  display:block;
+}
+
+::selection{
+  color:var(--cream);
+  background:var(--walnut);
+}
+
+:focus-visible{
+  outline:3px solid var(--copper);
+  outline-offset:5px;
+}
+
+.container{
+  width:min(1280px,88%);
+  margin-inline:auto;
+}
+
+section{
+  position:relative;
+  overflow:hidden;
+}
+
+/* ==========================================================
+   02. TYPOGRAPHY
+========================================================== */
+
+.section-title{
+  font-family:var(--serif);
+  font-weight:400;
+  font-size:clamp(48px,6.2vw,94px);
+  line-height:1.02;
+  letter-spacing:-.055em;
+  color:var(--walnut);
+}
+
+.section-title em{
+  font-weight:400;
+  color:var(--copper);
+}
+
+.description{
+  font-family:var(--sans);
+  font-size:16px;
+  line-height:1.9;
+  color:var(--muted);
+  max-width:500px;
+}
+
+.section-label{
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:500;
+  color:var(--walnut);
+  margin-bottom:22px;
+  letter-spacing:.045em;
+}
+
+.section-number{
+  font-family:var(--serif);
+  font-size:25px;
+  font-style:italic;
+  opacity:.65;
+  margin-right:12px;
+}
+
+.text-link{
+  display:inline-flex;
+  gap:12px;
+  align-items:center;
+  font-size:14px;
+  font-weight:500;
+  color:var(--walnut);
+  border-bottom:1px solid var(--copper);
+  padding-bottom:5px;
+}
+
+.text-link span{
+  transition:transform .5s var(--ease);
+}
+
+.text-link:hover span{
+  transform:translateX(6px);
+}
+
+/* ==========================================================
+   03. BUTTONS
+========================================================== */
+
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:13px;
+  min-height:55px;
+  padding:0 28px;
+  border-radius:100px;
+  font-size:14px;
+  font-weight:500;
+  white-space:nowrap;
+  transition:
+    transform .5s var(--ease),
+    box-shadow .5s var(--ease),
+    background .4s,
+    color .4s;
+}
+
+.btn svg{
+  width:19px;
+  height:19px;
+  transition:transform .5s var(--ease);
+}
+
+.btn:hover{
+  transform:translateY(-4px);
+}
+
+.btn:hover svg{
+  transform:translate(2px,-2px);
+}
+
+.btn:active{
+  transform:scale(.97);
+}
+
+.btn-primary{
+  background:var(--walnut);
+  color:var(--cream);
+  box-shadow:
+    0 6px 14px rgba(115,75,52,.13),
+    0 15px 35px rgba(115,75,52,.13);
+}
+
+.btn-primary:hover{
+  background:var(--deep);
+  box-shadow:0 15px 35px rgba(115,75,52,.25);
+}
+
+.btn-outline{
+  color:var(--walnut);
+  border:1px solid rgba(115,75,52,.45);
+}
+
+.btn-outline:hover{
+  background:rgba(255,255,255,.28);
+  border-color:var(--walnut);
+}
+
+.btn-light{
+  background:var(--cream);
+  color:var(--walnut);
+}
+
+.btn-light:hover{
+  background:var(--paper);
+  box-shadow:0 15px 30px #0002;
+}
+
+/* ==========================================================
+   04. NAVIGATION
+========================================================== */
+
+.header{
+  position:fixed;
+  inset:0 0 auto;
+  padding:25px 0;
+  z-index:100;
+  transition:
+    padding .6s var(--ease),
+    background .6s,
+    box-shadow .6s;
+}
+
+.header.scrolled{
+  padding:14px 0;
+  background:rgba(210,217,216,.91);
+  backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+  box-shadow:0 1px 0 var(--line);
+}
+
+.navbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+
+.logo{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  font-family:var(--serif);
+  font-size:32px;
+  letter-spacing:-1.6px;
+  color:var(--walnut);
+}
+
+.logo svg{
+  width:35px;
+  height:35px;
+}
+
+.nav-links{
+  display:flex;
+  align-items:center;
+  gap:38px;
+}
+
+.nav-links a{
+  position:relative;
+  font-size:13px;
+  color:var(--text);
+}
+
+.nav-links a::after{
+  content:"";
+  position:absolute;
+  width:100%;
+  height:1px;
+  left:0;
+  bottom:-6px;
+  background:var(--walnut);
+  transform:scaleX(0);
+  transform-origin:right;
+  transition:transform .5s var(--ease);
+}
+
+.nav-links a:hover::after,
+.nav-links a.active::after{
+  transform:scaleX(1);
+  transform-origin:left;
+}
+
+.nav-download{
+  min-height:46px;
+  padding-inline:24px;
+  font-size:13px;
+}
+
+.menu-toggle{
+  display:none;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  width:40px;
+  height:40px;
+}
+
+.menu-toggle span{
+  background:var(--walnut);
+  width:23px;
+  height:2px;
+  transition:.4s var(--ease);
+}
+
+.menu-toggle.open span:first-child{
+  transform:translateY(4px) rotate(45deg);
+}
+
+.menu-toggle.open span:last-child{
+  transform:translateY(-4px) rotate(-45deg);
+}
+
+.progress{
+  position:fixed;
+  inset:0 0 auto;
+  height:3px;
+  background:var(--copper);
+  z-index:110;
+  transform:scaleX(0);
+  transform-origin:left;
+  pointer-events:none;
+}
+
+/* ==========================================================
+   05. HERO
+========================================================== */
+
+.hero{
+  min-height:100svh;
+  display:flex;
+  align-items:center;
+  padding:115px 0 45px;
+  background:
+    radial-gradient(
+      ellipse at 78% 50%,
+      rgba(217,195,169,.82),
+      transparent 46%
+    ),
+    radial-gradient(
+      ellipse at 10% 80%,
+      rgba(255,255,255,.22),
+      transparent 60%
+    ),
+    var(--mist);
+}
+
+.hero-grid{
+  display:grid;
+  grid-template-columns:1.17fr .83fr;
+  align-items:center;
+  min-height:calc(100svh - 160px);
+  position:relative;
+  z-index:2;
+}
+
+.hero-copy{
+  position:relative;
+  z-index:4;
+}
+
+.introducing{
+  font-family:var(--sans);
+  font-weight:400;
+  font-size:clamp(17px,1.6vw,23px);
+  color:var(--walnut);
+  margin-bottom:15px;
+  letter-spacing:.015em;
+}
+
+.hero-title{
+  font-family:var(--serif);
+  font-weight:400;
+  font-size:clamp(65px,7.85vw,121px);
+  letter-spacing:-.065em;
+  line-height:1;
+  color:var(--walnut);
+  white-space:nowrap;
+}
+
+.hero-tagline{
+  font-family:var(--sans);
+  font-size:clamp(17px,1.65vw,23px);
+  font-weight:400;
+  line-height:1.75;
+  color:var(--text);
+  margin-top:25px;
+  max-width:570px;
+  text-wrap:balance;
+}
+
+.hero-actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:16px;
+  margin-top:40px;
+}
+
+/* ==========================================================
+   06. TANPURA
+========================================================== */
+
+.hero-art{
+  position:relative;
+  height:clamp(540px,78vh,790px);
+  width:100%;
+  display:grid;
+  place-items:center;
+  perspective:1400px;
+}
+
+.instrument-halo{
+  position:absolute;
+  top:50%;
+  left:52%;
+  transform:translate(-50%,-50%);
+  width:102%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:
+    radial-gradient(
+      circle,
+      rgba(255,248,231,.45),
+      transparent 68%
+    );
+  pointer-events:none;
+}
+
+.instrument-halo::before,
+.instrument-halo::after{
+  position:absolute;
+  content:"";
+  border-radius:50%;
+  inset:7%;
+  border:1px solid rgba(115,75,52,.13);
+}
+
+.instrument-halo::after{
+  inset:14%;
+  border-style:dashed;
+  opacity:.6;
+}
+
+.tanpura-parallax{
+  position:relative;
+  width:100%;
+  height:100%;
+  will-change:transform;
+}
+
+.tanpura-tilt{
+  width:100%;
+  height:100%;
+  transition:transform 1.3s var(--ease);
+  transform-style:preserve-3d;
+}
+
+.tanpura-svg{
+  width:100%;
+  height:100%;
+  overflow:visible;
+  animation:instrumentFloat 7s ease-in-out infinite;
+}
+
+@keyframes instrumentFloat{
+  0%,100%{
+    transform:translateY(0) rotate(-.3deg);
+  }
+  50%{
+    transform:translateY(-11px) rotate(.45deg);
+  }
+}
+
+.tanpura-string{
+  transform-box:fill-box;
+  transform-origin:center;
+}
+
+.playing .tanpura-string{
+  animation:stringVibration .085s linear infinite alternate;
+}
+
+.playing .tanpura-string:nth-child(2){
+  animation-duration:.11s;
+}
+
+.playing .tanpura-string:nth-child(3){
+  animation-duration:.075s;
+}
+
+.playing .tanpura-string:nth-child(4){
+  animation-duration:.13s;
+}
+
+@keyframes stringVibration{
+  from{transform:translateX(-.55px)}
+  to{transform:translateX(.55px)}
+}
+
+/* Audio control */
+
+.audio-control{
+  position:absolute;
+  right:0;
+  bottom:7%;
+  z-index:5;
+  display:flex;
+  align-items:center;
+  gap:15px;
+  padding:12px 19px 12px 12px;
+  background:rgba(245,237,227,.79);
+  backdrop-filter:blur(22px);
+  -webkit-backdrop-filter:blur(22px);
+  border:1px solid rgba(255,255,255,.55);
+  border-radius:100px;
+  box-shadow:
+    0 8px 15px rgba(115,75,52,.06),
+    0 22px 50px rgba(115,75,52,.17);
+  transition:transform .5s var(--ease);
+}
+
+.audio-control:hover{
+  transform:translateY(-5px);
+}
+
+.audio-button{
+  width:48px;
+  height:48px;
+  background:var(--walnut);
+  color:var(--cream);
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  flex-shrink:0;
+}
+
+.audio-button svg{
+  width:19px;
+  height:19px;
+}
+
+.audio-copy{
+  text-align:left;
+}
+
+.audio-copy strong{
+  display:block;
+  font-size:13px;
+  font-weight:500;
+  color:var(--walnut);
+}
+
+.audio-copy small{
+  font-size:10px;
+  color:var(--muted);
+  display:block;
+  margin-top:3px;
+}
+
+.equalizer{
+  display:flex;
+  align-items:center;
+  gap:3px;
+  height:27px;
+  padding-left:6px;
+}
+
+.equalizer i{
+  width:2px;
+  background:var(--copper);
+  border-radius:6px;
+  height:15px;
+  animation:equalize .65s ease-in-out infinite alternate;
+  animation-play-state:paused;
+}
+
+.playing .equalizer i{
+  animation-play-state:running;
+}
+
+.equalizer i:nth-child(2){
+  height:23px;
+  animation-delay:-.35s;
+}
+
+.equalizer i:nth-child(3){
+  height:11px;
+  animation-delay:-.65s;
+}
+
+.equalizer i:nth-child(4){
+  height:20px;
+  animation-delay:-.22s;
+}
+
+.equalizer i:nth-child(5){
+  height:13px;
+  animation-delay:-.4s;
+}
+
+@keyframes equalize{
+  from{transform:scaleY(.35)}
+  to{transform:scaleY(1.15)}
+}
+
+/* ==========================================================
+   07. MUSICAL DIVIDER
+========================================================== */
+
+.music-strip{
+  overflow:hidden;
+  background:var(--walnut);
+  padding:24px 0;
+  color:var(--sand);
+}
+
+.marquee{
+  display:flex;
+  width:max-content;
+  animation:marquee 55s linear infinite;
+}
+
+.marquee-group{
+  display:flex;
+  align-items:center;
+  gap:50px;
+  padding-right:50px;
+  flex-shrink:0;
+}
+
+.marquee-group span{
+  font-family:var(--serif);
+  font-size:32px;
+  font-style:italic;
+  white-space:nowrap;
+}
+
+.marquee-group b{
+  font-size:14px;
+  color:var(--clay);
+}
+
+@keyframes marquee{
+  to{transform:translateX(-50%)}
+}
+
+/* ==========================================================
+   08. ABOUT
+========================================================== */
+
+.about{
+  background:var(--paper);
+  padding:165px 0;
+}
+
+.about-grid{
+  display:grid;
+  grid-template-columns:.75fr 1.5fr;
+  align-items:start;
+  gap:80px;
+}
+
+.about-label{
+  font-size:15px;
+  font-weight:400;
+  color:var(--walnut);
+  line-height:1.7;
+  max-width:220px;
+  padding-top:15px;
+}
+
+.about-decoration{
+  width:160px;
+  margin-top:45px;
+  opacity:.45;
+}
+
+.about-heading{
+  font-family:var(--serif);
+  font-size:clamp(43px,5.2vw,77px);
+  line-height:1.12;
+  letter-spacing:-.047em;
+  font-weight:400;
+  color:var(--walnut);
+}
+
+.about-heading em{
+  color:var(--copper);
+}
+
+.about-bottom{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:35px;
+  margin-top:37px;
+}
+
+.about-bottom .description{
+  max-width:450px;
+}
+
+/* ==========================================================
+   09. FEATURES
+========================================================== */
+
+.feature-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:50px;
+  margin-bottom:65px;
+}
+
+.feature-head .description{
+  max-width:370px;
+}
+
+.notes{
+  background:var(--walnut);
+  padding:140px 0;
+  color:var(--cream);
+}
+
+.notes .section-title{
+  color:var(--cream);
+}
+
+.notes .section-title em{
+  color:var(--clay);
+}
+
+.notes .section-label{
+  color:var(--sand);
+}
+
+.notes .description{
+  color:var(--sand);
+}
+
+.visualizer{
+  padding:32px 42px;
+  background:
+    linear-gradient(
+      130deg,
+      rgba(255,255,255,.09),
+      rgba(0,0,0,.08)
+    );
+  border:1px solid rgba(217,195,169,.25);
+  border-radius:26px;
+  box-shadow:
+    0 35px 70px rgba(43,25,12,.22),
+    inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+.visualizer-top,
+.visualizer-bottom{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:25px;
+}
+
+.visualizer-top{
+  padding-bottom:25px;
+  border-bottom:1px solid rgba(217,195,169,.2);
+}
+
+.visualizer-top strong{
+  font-size:15px;
+  font-weight:500;
+}
+
+.visualizer-top small{
+  color:var(--sand);
+  font-size:12px;
+}
+
+#viz{
+  width:100%;
+  height:auto;
+  overflow:visible;
+  margin:18px 0;
+}
+
+.grid-line{
+  stroke:var(--sand);
+  stroke-dasharray:3 7;
+  stroke-opacity:.22;
+}
+
+.grid-line.active{
+  stroke-opacity:.9;
+}
+
+.note-label{
+  fill:var(--sand);
+  font-family:var(--sans);
+  font-size:17px;
+}
+
+.viz-path{
+  fill:none;
+  stroke:var(--sand);
+  stroke-width:3;
+  stroke-linecap:round;
+  stroke-dasharray:1;
+  stroke-dashoffset:1;
+}
+
+.visible .viz-path{
+  animation:draw 3.2s var(--ease) .4s forwards;
+}
+
+@keyframes draw{
+  to{stroke-dashoffset:0}
+}
+
+.note-node{
+  cursor:pointer;
+}
+
+.note-core{
+  fill:var(--clay);
+  stroke:var(--walnut);
+  stroke-width:3;
+  transform-box:fill-box;
+  transform-origin:center;
+  transition:transform .4s var(--ease),fill .4s;
+}
+
+.note-node.active .note-core,
+.note-node:hover .note-core,
+.note-node:focus-visible .note-core{
+  transform:scale(1.7);
+  fill:var(--paper);
+}
+
+.note-node text{
+  fill:var(--cream);
+  font-size:14px;
+  pointer-events:none;
+}
+
+.note-ring{
+  fill:none;
+  stroke:var(--sand);
+  stroke-width:2;
+  opacity:0;
+  transform-box:fill-box;
+  transform-origin:center;
+}
+
+.note-node.active .note-ring{
+  animation:ping 1s ease-out;
+}
+
+@keyframes ping{
+  from{opacity:.9;transform:scale(1)}
+  to{opacity:0;transform:scale(4)}
+}
+
+.visualizer-bottom{
+  padding-top:25px;
+  border-top:1px solid rgba(217,195,169,.2);
+}
+
+.audio-progress{
+  height:4px;
+  background:rgba(217,195,169,.25);
+  border-radius:8px;
+  overflow:hidden;
+  flex:1;
+}
+
+.audio-progress i{
+  display:block;
+  height:100%;
+  width:0;
+  background:var(--sand);
+  transition:width .45s linear;
+}
+
+.frequency{
+  color:var(--sand);
+  font-size:13px;
+}
+
+.frequency strong{
+  color:var(--cream);
+  margin-right:10px;
+}
+
+.demo-tip{
+  font-size:13px;
+  text-align:center;
+  color:var(--sand);
+  margin-top:28px;
+}
+
+/* ==========================================================
+   10. PIANO
+========================================================== */
+
+.chords{
+  background:var(--cream);
+  padding:145px 0;
+}
+
+.chord-card{
+  padding:42px;
+  border-radius:28px;
+  background:rgba(255,255,255,.42);
+  border:1px solid rgba(115,75,52,.12);
+  box-shadow:var(--shadow);
+}
+
+.chord-toolbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:25px;
+  margin-bottom:45px;
+  flex-wrap:wrap;
+}
+
+.chord-tabs{
+  display:flex;
+  gap:9px;
+  flex-wrap:wrap;
+}
+
+.chord-tabs button{
+  width:54px;
+  height:50px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  font-weight:500;
+  color:var(--walnut);
+  transition:all .4s var(--ease);
+}
+
+.chord-tabs button:hover{
+  transform:translateY(-3px);
+  border-color:var(--copper);
+}
+
+.chord-tabs button[aria-pressed=true]{
+  background:var(--walnut);
+  color:var(--cream);
+  box-shadow:0 8px 18px #734b3425;
+}
+
+.chord-name{
+  text-align:right;
+}
+
+.chord-name strong{
+  display:block;
+  font-family:var(--serif);
+  font-size:34px;
+  font-weight:400;
+  color:var(--walnut);
+}
+
+.chord-name small{
+  font-size:12px;
+  letter-spacing:.14em;
+  color:var(--muted);
+}
+
+.piano-shell{
+  position:relative;
+  background:
+    linear-gradient(
+      145deg,
+      var(--copper),
+      var(--walnut) 55%,
+      var(--deep)
+    );
+  padding:22px 17px 26px;
+  border-radius:20px;
+  box-shadow:
+    inset 0 3px 2px #ffffff35,
+    inset 0 -7px 2px #0003,
+    0 13px 16px #734b3425,
+    0 30px 45px #734b3426;
+}
+
+.piano-shell::before{
+  content:"";
+  position:absolute;
+  top:10px;
+  height:2px;
+  left:3%;
+  width:94%;
+  background:var(--clay);
+  opacity:.65;
+}
+
+.keyboard{
+  display:flex;
+  position:relative;
+  height:clamp(150px,23vw,285px);
+  background:var(--deep);
+}
+
+.white-key{
+  flex:1;
+  min-width:0;
+  position:relative;
+  display:flex;
+  justify-content:center;
+  align-items:flex-end;
+  padding-bottom:26px;
+  border:1px solid #bfae9d;
+  border-radius:0 0 7px 7px;
+  background:linear-gradient(
+    90deg,
+    #d6cabc,
+    #fffaf1 10%,
+    #f9f3e8 75%,
+    #dfd5c8
+  );
+  box-shadow:
+    inset 0 -8px 0 #c5b6a6,
+    inset 0 -11px 2px #e0d5c8,
+    0 3px 4px #0004;
+  transition:transform .16s,background .3s;
+}
+
+.white-key.chosen{
+  background:linear-gradient(
+    90deg,
+    var(--copper),
+    var(--clay) 12%,
+    var(--sand) 70%,
+    var(--clay)
+  );
+  box-shadow:inset 0 -8px 0 var(--copper);
+}
+
+.white-key:hover{
+  filter:brightness(.97);
+}
+
+.white-key:active,
+.white-key.pressed{
+  transform:translateY(5px);
+}
+
+.key-label{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  font-size:14px;
+  color:var(--walnut);
+  pointer-events:none;
+}
+
+.key-label small{
+  font-size:10px;
+}
+
+.black-key{
+  position:absolute;
+  height:61%;
+  width:4.4%;
+  z-index:3;
+  transform:translateX(-50%);
+  border-radius:0 0 6px 6px;
+  background:linear-gradient(
+    90deg,
+    #251912,
+    #48352a 15%,
+    #33241c 85%,
+    #211610
+  );
+  box-shadow:
+    inset 0 -9px 0 #20160f,
+    inset 0 -11px 1px #685044,
+    3px 6px 6px #0005;
+  transition:transform .15s;
+}
+
+.black-key:active,
+.black-key.pressed{
+  transform:translate(-50%,5px);
+}
+
+.piano-bottom{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-top:35px;
+  gap:20px;
+  font-size:13px;
+  color:var(--muted);
+}
+
+/* ==========================================================
+   11. HOW IT WORKS
+========================================================== */
+
+.how{
+  padding:145px 0;
+  background:var(--mist);
+}
+
+.how-grid{
+  display:grid;
+  grid-template-columns:1fr 1.1fr;
+  gap:95px;
+  align-items:center;
+}
+
+.steps{
+  margin-top:45px;
+}
+
+.step{
+  display:flex;
+  align-items:flex-start;
+  gap:20px;
+  width:100%;
+  text-align:left;
+  padding:25px 0;
+  border-bottom:1px solid var(--line);
+}
+
+.step-number{
+  font-family:var(--serif);
+  font-size:24px;
+  color:var(--copper);
+  flex-shrink:0;
+}
+
+.step strong{
+  font-family:var(--serif);
+  font-size:29px;
+  display:block;
+  font-weight:400;
+}
+
+.step p{
+  font-size:14px;
+  line-height:1.8;
+  color:var(--muted);
+  opacity:0;
+  max-height:0;
+  overflow:hidden;
+  transition:
+    max-height .7s var(--ease),
+    opacity .7s,
+    margin .6s;
+}
+
+.step.active p{
+  max-height:160px;
+  opacity:1;
+  margin-top:12px;
+}
+
+.step.active strong{
+  color:var(--copper);
+}
+
+.how-cta{
+  margin-top:38px;
+}
+
+.how-art{
+  border-radius:30px;
+  padding:28px;
+  background:rgba(217,195,169,.55);
+  border:1px solid rgba(255,255,255,.3);
+}
+
+.how-art svg{
+  width:100%;
+  height:auto;
+  overflow:visible;
+}
+
+.step-art{
+  opacity:0;
+  transform:translateY(15px);
+  transition:
+    opacity .7s var(--ease),
+    transform .8s var(--ease);
+}
+
+.step-art.active{
+  opacity:1;
+  transform:none;
+}
+
+.step-art.active .file{
+  animation:fileFloat 3s ease-in-out infinite;
+}
+
+@keyframes fileFloat{
+  0%,100%{transform:translateY(-7px)}
+  50%{transform:translateY(7px)}
+}
+
+.step-art.active .scanner{
+  animation:scan 3.6s linear infinite;
+}
+
+@keyframes scan{
+  to{transform:translateX(330px)}
+}
+
+/* ==========================================================
+   12. KNOW MORE
+========================================================== */
+
+.know{
+  background:var(--paper);
+  padding:150px 0;
+}
+
+.know-grid{
+  display:grid;
+  grid-template-columns:.9fr 1.1fr;
+  align-items:start;
+  gap:100px;
+}
+
+.know .description{
+  margin-top:25px;
+  margin-bottom:30px;
+}
+
+.faq{
+  border-bottom:1px solid var(--line);
+}
+
+.faq:first-child{
+  border-top:1px solid var(--line);
+}
+
+.faq-button{
+  width:100%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:25px;
+  text-align:left;
+  padding:28px 0;
+  font-size:17px;
+  font-weight:400;
+}
+
+.faq-button:hover,
+.faq.open .faq-button{
+  color:var(--copper);
+}
+
+.faq-icon{
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  border:1px solid var(--line);
+  display:grid;
+  place-items:center;
+  flex-shrink:0;
+  font-size:22px;
+  font-weight:300;
+  transition:all .6s var(--ease);
+}
+
+.faq.open .faq-icon{
+  background:var(--walnut);
+  color:var(--cream);
+  transform:rotate(45deg);
+}
+
+.faq-answer{
+  display:grid;
+  grid-template-rows:0fr;
+  transition:grid-template-rows .65s var(--ease);
+}
+
+.faq-answer>div{
+  overflow:hidden;
+}
+
+.faq-answer p{
+  padding-bottom:28px;
+  padding-right:30px;
+  font-size:15px;
+  line-height:1.85;
+  color:var(--muted);
+}
+
+.faq.open .faq-answer{
+  grid-template-rows:1fr;
+}
+
+/* ==========================================================
+   13. FINAL CTA
+========================================================== */
+
+.cta{
+  background:var(--paper);
+  padding-bottom:120px;
+}
+
+.cta-card{
+  position:relative;
+  overflow:hidden;
+  padding:120px 30px;
+  background:
+    radial-gradient(
+      ellipse at 50% 120%,
+      var(--copper),
+      transparent 75%
+    ),
+    var(--walnut);
+  color:var(--cream);
+  text-align:center;
+  isolation:isolate;
+  border-radius:32px;
+  box-shadow:var(--shadow);
+}
+
+.cta-card h2{
+  font-size:clamp(50px,6.8vw,102px);
+  font-family:var(--serif);
+  font-weight:400;
+  letter-spacing:-.05em;
+  line-height:1.04;
+}
+
+.cta-card h2 em{
+  font-weight:400;
+  color:var(--sand);
+}
+
+.cta-actions{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:16px;
+  margin-top:40px;
+}
+
+.cta-outline{
+  border:1px solid rgba(217,195,169,.6);
+  color:var(--cream);
+}
+
+.cta-outline:hover{
+  background:rgba(255,255,255,.1);
+}
+
+.cta-bg{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:-1;
+  opacity:.17;
+  pointer-events:none;
+}
+
+/* ==========================================================
+   14. FOOTER
+========================================================== */
+
+.footer{
+  background:var(--deep);
+  color:var(--cream);
+  padding:85px 0 32px;
+  overflow:hidden;
+}
+
+.footer-grid{
+  display:grid;
+  grid-template-columns:2fr 1fr 1fr 1fr;
+  gap:55px;
+  padding-bottom:75px;
+}
+
+.footer .logo{
+  color:var(--sand);
+}
+
+.footer-brand p{
+  max-width:310px;
+  margin-top:22px;
+  color:var(--sand);
+  font-size:14px;
+  line-height:1.85;
+}
+
+.footer-col h3{
+  font-size:13px;
+  font-weight:500;
+  color:var(--clay);
+  margin-bottom:23px;
+}
+
+.footer-col a{
+  display:block;
+  width:fit-content;
+  font-size:14px;
+  margin:14px 0;
+  color:var(--sand);
+  transition:transform .4s var(--ease),color .4s;
+}
+
+.footer-col a:hover{
+  color:var(--paper);
+  transform:translateX(5px);
+}
+
+.footer-wordmark{
+  font-family:var(--serif);
+  font-size:clamp(55px,12.6vw,185px);
+  line-height:1;
+  text-align:center;
+  letter-spacing:-.065em;
+  color:transparent;
+  -webkit-text-stroke:1px rgba(217,195,169,.22);
+  margin-bottom:55px;
+  user-select:none;
+}
+
+.footer-bottom{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:20px;
+  padding-top:28px;
+  border-top:1px solid rgba(217,195,169,.18);
+  font-size:12px;
+  color:var(--sand);
+}
+
+/* ==========================================================
+   15. ANIMATIONS
+========================================================== */
+
+.js .reveal{
+  opacity:0;
+  transform:translate3d(0,48px,0);
+  transition:
+    opacity 1.25s var(--ease),
+    transform 1.45s var(--ease);
+  transition-delay:var(--delay,0s);
+}
+
+.js .reveal.from-left{
+  transform:translate3d(-45px,0,0);
+}
+
+.js .reveal.from-right{
+  transform:translate3d(45px,0,0);
+}
+
+.js .reveal.scale-in{
+  transform:translateY(35px) scale(.96);
+}
+
+.js .reveal.visible{
+  opacity:1;
+  transform:none;
+}
+
+.hero-enter{
+  opacity:0;
+  animation:heroEntrance 1.6s var(--ease) forwards;
+  animation-delay:var(--delay,0s);
+}
+
+@keyframes heroEntrance{
+  from{
+    opacity:0;
+    transform:translateY(40px);
+  }
+  to{
+    opacity:1;
+    transform:none;
+  }
+}
+
+/* ==========================================================
+   16. RESPONSIVE
+========================================================== */
+
+@media(max-width:1050px){
+
+  .nav-links{
+    gap:22px;
+  }
+
+  .hero-title{
+    font-size:7.75vw;
+  }
+
+  .how-grid,
+  .know-grid{
+    gap:50px;
+  }
+
+  .about-grid{
+    gap:45px;
+  }
+
+  .about-bottom{
+    flex-direction:column;
+    align-items:flex-start;
+  }
+
+}
+
+@media(max-width:850px){
+
+  .navbar{
+    gap:12px;
+  }
+
+  .nav-links{
+    display:none;
+    position:absolute;
+    top:100%;
+    left:0;
+    width:100%;
+    padding:32px 6%;
+    flex-direction:column;
+    align-items:flex-start;
+    background:var(--mist);
+    box-shadow:0 25px 45px #734b3415;
+  }
+
+  .nav-links.open{
+    display:flex;
+  }
+
+  .nav-links a{
+    font-size:17px;
+  }
+
+  .nav-download{
+    margin-left:auto;
+  }
+
+  .menu-toggle{
+    display:flex;
+  }
+
+  .hero{
+    padding:145px 0 65px;
+  }
+
+  .hero-grid{
+    grid-template-columns:1fr;
+    gap:25px;
+  }
+
+  .hero-copy{
+    text-align:center;
+  }
+
+  .hero-title{
+    font-size:12.7vw;
+  }
+
+  .hero-tagline{
+    margin-inline:auto;
+  }
+
+  .hero-actions{
+    justify-content:center;
+  }
+
+  .hero-art{
+    height:570px;
+    width:min(550px,100%);
+    margin:auto;
+  }
+
+  .about,
+  .notes,
+  .chords,
+  .how,
+  .know{
+    padding:100px 0;
+  }
+
+  .about-grid,
+  .how-grid,
+  .know-grid{
+    grid-template-columns:1fr;
+    gap:45px;
+  }
+
+  .about-decoration{
+    display:none;
+  }
+
+  .feature-head{
+    flex-direction:column;
+    align-items:flex-start;
+    gap:25px;
+    margin-bottom:45px;
+  }
+
+  .feature-head .description{
+    max-width:500px;
+  }
+
+  .visualizer,
+  .chord-card{
+    padding:25px;
+  }
+
+  .footer-grid{
+    grid-template-columns:1fr 1fr 1fr;
+  }
+
+  .footer-brand{
+    grid-column:1/-1;
+  }
+
+}
+
+@media(max-width:560px){
+
+  .container{
+    width:90%;
+  }
+
+  .header{
+    padding:18px 0;
+  }
+
+  .logo{
+    font-size:25px;
+    gap:6px;
+  }
+
+  .logo svg{
+    width:28px;
+    height:28px;
+  }
+
+  .btn{
+    padding-inline:20px;
+    font-size:12px;
+    min-height:50px;
+  }
+
+  .nav-download{
+    font-size:11px;
+    min-height:40px;
+    padding-inline:15px;
+  }
+
+  .nav-download svg{
+    display:none;
+  }
+
+  .hero{
+    padding:125px 0 45px;
+  }
+
+  .introducing{
+    font-size:16px;
+    margin-bottom:12px;
+  }
+
+  .hero-title{
+    font-size:12.9vw;
+  }
+
+  .hero-tagline{
+    font-size:16px;
+    margin-top:20px;
+    max-width:330px;
+  }
+
+  .hero-actions{
+    gap:12px;
+    margin-top:28px;
+  }
+
+  .hero-art{
+    height:460px;
+  }
+
+  .audio-control{
+    bottom:5%;
+    right:0;
+    gap:11px;
+    padding:9px 15px 9px 9px;
+  }
+
+  .audio-button{
+    width:41px;
+    height:41px;
+  }
+
+  .audio-copy strong{
+    font-size:12px;
+  }
+
+  .marquee-group{
+    gap:35px;
+    padding-right:35px;
+  }
+
+  .marquee-group span{
+    font-size:25px;
+  }
+
+  .about,
+  .notes,
+  .chords,
+  .how,
+  .know{
+    padding:80px 0;
+  }
+
+  .about-grid{
+    gap:25px;
+  }
+
+  .about-heading{
+    font-size:42px;
+  }
+
+  .section-title{
+    font-size:46px;
+  }
+
+  .description{
+    font-size:15px;
+  }
+
+  .visualizer{
+    padding:16px;
+    border-radius:18px;
+  }
+
+  .visualizer-top{
+    gap:8px;
+    padding-bottom:18px;
+  }
+
+  .visualizer-top strong{
+    font-size:13px;
+  }
+
+  .visualizer-top small{
+    font-size:10px;
+  }
+
+  .visualizer-bottom{
+    flex-wrap:wrap;
+    gap:15px;
+  }
+
+  .audio-progress{
+    flex-basis:100%;
+    order:3;
+  }
+
+  .frequency{
+    font-size:11px;
+  }
+
+  .chord-card{
+    padding:20px 13px;
+    border-radius:20px;
+  }
+
+  .chord-tabs{
+    width:100%;
+    gap:4px;
+    justify-content:space-between;
+  }
+
+  .chord-tabs button{
+    width:12%;
+    height:40px;
+    font-size:13px;
+  }
+
+  .chord-name{
+    text-align:left;
+  }
+
+  .chord-name strong{
+    font-size:27px;
+  }
+
+  .chord-toolbar{
+    margin-bottom:25px;
+  }
+
+  .piano-shell{
+    padding:15px 7px;
+    border-radius:12px;
+  }
+
+  .white-key{
+    padding-bottom:16px;
+    border-radius:0 0 4px 4px;
+  }
+
+  .key-label{
+    font-size:10px;
+  }
+
+  .key-label small{
+    display:none;
+  }
+
+  .piano-bottom{
+    font-size:11px;
+    gap:10px;
+    margin-top:25px;
+  }
+
+  .how-art{
+    padding:12px;
+  }
+
+  .step strong{
+    font-size:25px;
+  }
+
+  .faq-button{
+    font-size:15px;
+  }
+
+  .cta{
+    padding-bottom:70px;
+  }
+
+  .cta-card{
+    padding:80px 16px;
+    border-radius:24px;
+  }
+
+  .cta-card h2{
+    font-size:46px;
+  }
+
+  .footer-grid{
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+  }
+
+  .footer-bottom{
+    font-size:11px;
+  }
+
+}
+
+@media(prefers-reduced-motion:reduce){
+
+  *,
+  *::before,
+  *::after{
+    animation:none!important;
+    transition:none!important;
+  }
+
+  .hero-enter,
+  .reveal{
+    opacity:1!important;
+    transform:none!important;
+  }
+
+  .viz-path{
+    stroke-dashoffset:0!important;
+  }
+
+}
+
+</style>
+
+<script>
+document.documentElement.classList.add("js");
+</script>
+
+</head>
+
+<body>
+
+<!-- ==========================================================
+     REUSABLE ICONS
+========================================================== -->
+
+<svg width="0" height="0"
+  style="position:absolute"
+  aria-hidden="true">
+
+<defs>
+
+  <symbol id="brand-icon" viewBox="0 0 40 40">
+
+    <g fill="none"
+       stroke="currentColor"
+       stroke-width="2.8"
+       stroke-linecap="round">
+
+      <path d="M4 17V23"/>
+      <path d="M10 10V30"/>
+      <path d="M16 4V36"/>
+      <path d="M22 9V30"/>
+      <path d="M28 5V26"/>
+      <path d="M34 15V23"/>
+
+    </g>
+
+    <circle cx="28" cy="29" r="4"
+      fill="currentColor"/>
+
+  </symbol>
+
+  <symbol id="download-icon" viewBox="0 0 24 24">
+
+    <g fill="none"
+       stroke="currentColor"
+       stroke-width="1.8"
+       stroke-linecap="round"
+       stroke-linejoin="round">
+
+      <path d="M12 3V15M6 10L12 16L18 10"/>
+      <path d="M4 16V20H20V16"/>
+
+    </g>
+
+  </symbol>
+
+  <symbol id="arrow-icon" viewBox="0 0 24 24">
+
+    <path d="M5 19L19 5M6 5H19V18"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"/>
+
+  </symbol>
+
+  <symbol id="play-icon" viewBox="0 0 24 24">
+
+    <path d="M6 3L21 12L6 21Z"
+      fill="currentColor"/>
+
+  </symbol>
+
+  <symbol id="pause-icon" viewBox="0 0 24 24">
+
+    <rect x="5" y="4" width="5" height="16"
+      rx="1" fill="currentColor"/>
+
+    <rect x="14" y="4" width="5" height="16"
+      rx="1" fill="currentColor"/>
+
+  </symbol>
+
+  <symbol id="github-icon" viewBox="0 0 24 24">
+
+    <path fill="currentColor"
+      d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2.24c-3.22.7-3.9-1.36-3.9-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.27 3.4.97.11-.75.41-1.27.74-1.56-2.57-.29-5.27-1.29-5.27-5.73 0-1.27.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.07 0 0 .97-.31 3.17 1.19a10.9 10.9 0 0 1 5.76 0c2.2-1.5 3.16-1.19 3.16-1.19.64 1.6.24 2.78.12 3.07.74.81 1.19 1.84 1.19 3.11 0 4.45-2.71 5.44-5.29 5.73.42.36.79 1.07.79 2.16v3.23c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .7Z"/>
+
+  </symbol>
+
+</defs>
+
+</svg>
+
+<!-- Local Tanpura recording -->
+
+<audio id="tanpuraAudio" preload="metadata" loop>
+  <source src="./sound.mp3" type="audio/mpeg">
+</audio>
+
+<div class="progress" id="progress"></div>
+
+<!-- ==========================================================
+     HEADER
+========================================================== -->
+
+<header class="header" id="header">
+
+  <nav class="container navbar" aria-label="Main navigation">
+
+    <a class="logo" href="#home">
+
+      <svg aria-hidden="true">
+        <use href="#brand-icon"/>
+      </svg>
+
+      Swaradhna
+
+    </a>
+
+    <div class="nav-links" id="navLinks">
+
+      <a href="#home">Home</a>
+      <a href="#about">About</a>
+      <a href="#notes">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#know">Know More</a>
+
+    </div>
+
+    <a class="btn btn-primary nav-download"
+       href="https://github.com/krrish4666/swaradhana-ai/releases"
+       target="_blank" rel="noopener noreferrer">
+
+      Download
+
+      <svg aria-hidden="true">
+        <use href="#download-icon"/>
+      </svg>
+
+    </a>
+
+    <button class="menu-toggle"
+       id="menuToggle"
+       aria-label="Toggle navigation"
+       aria-expanded="false"
+       aria-controls="navLinks">
+
+      <span></span>
+      <span></span>
+
+    </button>
+
+  </nav>
+
+</header>
+
+<main>
+
+<!-- ==========================================================
+     HERO
+========================================================== -->
+
+<section id="home" class="hero">
+
+  <div class="container hero-grid">
+
+    <div class="hero-copy">
+
+      <p class="introducing hero-enter"
+         style="--delay:.15s">
+        Introducing
+      </p>
+
+      <h1 class="hero-title hero-enter"
+          style="--delay:.32s">
+        SWARADHNA
+      </h1>
+
+      <p class="hero-tagline hero-enter"
+         style="--delay:.52s">
+        Making Music easier to learn, decode and practice
+      </p>
+
+      <div class="hero-actions hero-enter"
+           style="--delay:.72s">
+
+        <a class="btn btn-primary"
+          href="https://github.com/krrish4666/swaradhana-ai/releases"
+          target="_blank" rel="noopener noreferrer">
+
+          Download
+
+          <svg aria-hidden="true">
+            <use href="#download-icon"/>
+          </svg>
+
+        </a>
+
+        <a class="btn btn-outline"
+          href="https://github.com/krrish4666/swaradhana-ai"
+          target="_blank" rel="noopener noreferrer">
+
+          <svg aria-hidden="true">
+            <use href="#github-icon"/>
+          </svg>
+
+          GitHub
+
+        </a>
+
+      </div>
+
+    </div>
+
+    <!-- ====================================================
+         TANPURA ILLUSTRATION
+    ===================================================== -->
+
+    <div class="hero-art hero-enter"
+         id="heroArt"
+         style="--delay:.35s">
+
+      <div class="instrument-halo"></div>
+
+      <div class="tanpura-parallax" id="tanpuraParallax">
+
+        <div class="tanpura-tilt" id="tanpuraTilt">
+
+          <svg class="tanpura-svg"
+            viewBox="0 0 560 850"
+            role="img"
+            aria-label="Detailed illustration of a traditional Indian four-string Tanpura">
+
+            <defs>
+
+              <!-- Wooden neck -->
+
+              <linearGradient id="neckWood">
+
+                <stop offset="0" stop-color="#402115"/>
+                <stop offset=".1" stop-color="#764026"/>
+                <stop offset=".27" stop-color="#aa6541"/>
+                <stop offset=".48" stop-color="#87482b"/>
+                <stop offset=".72" stop-color="#68351f"/>
+                <stop offset=".92" stop-color="#492617"/>
+                <stop offset="1" stop-color="#321b12"/>
+
+              </linearGradient>
+
+              <!-- Polished wooden soundboard -->
+
+              <radialGradient id="soundboard"
+                cx="35%" cy="26%" r="85%">
+
+                <stop offset="0" stop-color="#d69764"/>
+                <stop offset=".28" stop-color="#bd774b"/>
+                <stop offset=".57" stop-color="#a35b36"/>
+                <stop offset=".82" stop-color="#844426"/>
+                <stop offset="1" stop-color="#60301c"/>
+
+              </radialGradient>
+
+              <!-- Resonating gourd -->
+
+              <radialGradient id="gourd"
+               cx="28%" cy="24%" r="87%">
+
+                <stop offset="0" stop-color="#b76f45"/>
+                <stop offset=".29" stop-color="#975431"/>
+                <stop offset=".58" stop-color="#723c23"/>
+                <stop offset=".83" stop-color="#4a2516"/>
+                <stop offset="1" stop-color="#2d1710"/>
+
+              </radialGradient>
+
+              <linearGradient id="pegWood"
+               x1="0%" y1="0%"
+               x2="0%" y2="100%">
+
+                <stop offset="0" stop-color="#a76742"/>
+                <stop offset=".22" stop-color="#7e4327"/>
+                <stop offset=".62" stop-color="#4b2618"/>
+                <stop offset=".87" stop-color="#68351f"/>
+                <stop offset="1" stop-color="#30190f"/>
+
+              </linearGradient>
+
+              <linearGradient id="ivory">
+
+                <stop stop-color="#a78c64"/>
+                <stop offset=".18" stop-color="#e0cda6"/>
+                <stop offset=".45" stop-color="#f4e5c6"/>
+                <stop offset=".75" stop-color="#e2cca1"/>
+                <stop offset="1" stop-color="#ab895d"/>
+
+              </linearGradient>
+
+              <linearGradient id="metalString">
+                <stop stop-color="#837463"/>
+                <stop offset=".45" stop-color="#fff4d9"/>
+                <stop offset=".75" stop-color="#d5c4a4"/>
+                <stop offset="1" stop-color="#9b8667"/>
+              </linearGradient>
+
+              <linearGradient id="woodShine"
+               x1="0%" y1="0%"
+               x2="100%" y2="100%">
+
+                <stop stop-color="#ffffff"
+                  stop-opacity=".27"/>
+
+                <stop offset=".45" stop-color="#ffffff"
+                  stop-opacity=".02"/>
+
+                <stop offset="1" stop-color="#ffffff"
+                  stop-opacity="0"/>
+
+              </linearGradient>
+
+              <!-- Wood grain texture -->
+
+              <pattern id="neckGrain"
+                width="23" height="160"
+                patternUnits="userSpaceOnUse">
+
+                <path
+                  d="M3 0Q8 35 3 75T5 160
+                     M9 0Q6 54 11 100T10 160
+                     M15 0Q20 70 14 160
+                     M20 0Q17 90 22 160"
+                  stroke="#2f180e"
+                  stroke-width=".65"
+                  fill="none"
+                  opacity=".32"/>
+
+                <path
+                  d="M6 0Q10 48 7 160
+                     M17 0Q12 95 19 160"
+                  stroke="#edac78"
+                  stroke-width=".55"
+                  fill="none"
+                  opacity=".28"/>
+
+              </pattern>
+
+              <pattern id="bodyGrain"
+                width="75" height="160"
+                patternUnits="userSpaceOnUse">
+
+                <path
+                  d="M4 0Q22 65 5 160
+                     M15 0Q35 70 16 160
+                     M29 0Q5 80 32 160
+                     M38 0Q55 76 37 160
+                     M55 0Q30 87 56 160
+                     M65 0Q82 70 64 160"
+                  stroke="#522514"
+                  stroke-width=".8"
+                  fill="none"
+                  opacity=".22"/>
+
+                <path
+                  d="M10 0Q27 55 12 160
+                     M27 0Q42 70 25 160
+                     M49 0Q37 90 50 160"
+                  stroke="#f5b787"
+                  stroke-width=".75"
+                  fill="none"
+                  opacity=".19"/>
+
+              </pattern>
+
+              <!-- Realistic shadows -->
+
+              <filter id="instrumentShadow"
+                x="-65%" y="-30%"
+                width="240%" height="180%">
+
+                <feDropShadow
+                  dx="17" dy="26"
+                  stdDeviation="18"
+                  flood-color="#4e2b17"
+                  flood-opacity=".24"/>
+
+                <feDropShadow
+                  dx="5" dy="8"
+                  stdDeviation="6"
+                  flood-color="#452310"
+                  flood-opacity=".23"/>
+
+              </filter>
+
+              <filter id="pegShadow"
+                x="-80%" y="-80%"
+                width="260%" height="260%">
+
+                <feDropShadow
+                  dx="3" dy="5"
+                  stdDeviation="3"
+                  flood-color="#28140b"
+                  flood-opacity=".45"/>
+
+              </filter>
+
+              <filter id="groundBlur"
+                x="-50%" y="-150%"
+                width="200%" height="400%">
+
+                <feGaussianBlur stdDeviation="15"/>
+
+              </filter>
+
+              <!-- Soundboard clipping -->
+
+              <clipPath id="boardClip">
+
+                <path d="
+                  M250 486
+                  C244 537 164 546 143 621
+                  C121 700 169 769 269 775
+                  C370 777 424 710 402 625
+                  C383 552 307 536 302 486Z"/>
+
+              </clipPath>
+
+              <!-- Decorative petals -->
+
+              <g id="petal">
+
+                <path
+                  d="M0 0Q-7 -10 0 -20Q7 -10 0 0Z"
+                  fill="#e6c696"
+                  stroke="#6b3921"
+                  stroke-width=".8"/>
+
+                <path d="M0 -3V-15"
+                  stroke="#995e38"
+                  stroke-width=".65"/>
+
+              </g>
+
+              <!-- Traditional tuning peg -->
+
+              <g id="tuningPeg">
+
+                <rect x="0" y="-5"
+                  width="38" height="10"
+                  rx="4" fill="url(#pegWood)"/>
+
+                <rect x="17" y="-8"
+                  width="8" height="16"
+                  rx="3" fill="#65351e"/>
+
+                <path
+                  d="M31 -9
+                     C38 -19 57 -20 65 -11
+                     Q73 0 65 11
+                     C57 20 38 19 31 9Z"
+                  fill="url(#pegWood)"
+                  stroke="#3c1e12"
+                  stroke-width="1.3"/>
+
+                <path
+                  d="M36 -8Q49 -15 62 -8"
+                  stroke="#d59769"
+                  opacity=".53"
+                  stroke-width="2"
+                  fill="none"/>
+
+                <path
+                  d="M39 -12V12
+                     M57 -13V13"
+                  stroke="#32190f"
+                  opacity=".6"
+                  fill="none"/>
+
+                <ellipse cx="66" cy="0"
+                  rx="4" ry="9"
+                  fill="#4e2817"/>
+
+                <ellipse cx="65" cy="-3"
+                  rx="1.3" ry="4.5"
+                  fill="#ad7049"
+                  opacity=".55"/>
+
+              </g>
+
+            </defs>
+
+            <!-- Ground contact shadow -->
+
+            <ellipse
+              cx="224" cy="787"
+              rx="162" ry="25"
+              fill="#59341d"
+              opacity=".26"
+              filter="url(#groundBlur)"/>
+
+            <!-- Full instrument -->
+
+            <g transform="rotate(15 274 435)"
+               filter="url(#instrumentShadow)">
+
+              <!-- Rounded resonating gourd -->
+
+              <path
+                d="M250 470
+                   C235 521 155 521 126 603
+                   C91 701 139 794 258 805
+                   C391 817 464 718 425 609
+                   C398 532 320 522 304 470Z"
+                fill="url(#gourd)"
+                stroke="#452312"
+                stroke-width="3"/>
+
+              <!-- Gourd contour highlights -->
+
+              <path
+                d="M152 574
+                   C95 682 151 783 257 794"
+                fill="none"
+                stroke="#bc8055"
+                stroke-width="3"
+                opacity=".29"/>
+
+              <path
+                d="M411 593
+                   C462 691 405 779 323 796"
+                fill="none"
+                stroke="#2e160c"
+                stroke-width="9"
+                opacity=".27"/>
+
+              <!-- Neck -->
+
+              <path
+                d="M249 54
+                   Q275 38 301 54
+                   L307 497
+                   Q277 520 243 497Z"
+                fill="url(#neckWood)"
+                stroke="#422214"
+                stroke-width="2"/>
+
+              <path
+                d="M249 54
+                   Q275 38 301 54
+                   L307 497
+                   Q277 520 243 497Z"
+                fill="url(#neckGrain)"/>
+
+              <!-- Dark polished fingerboard -->
+
+              <path
+                d="M256 90
+                   L294 90
+                   L298 492
+                   L251 492Z"
+                fill="#492718"
+                opacity=".65"/>
+
+              <path
+                d="M256 90
+                   L294 90
+                   L298 492
+                   L251 492Z"
+                fill="url(#neckGrain)"/>
+
+              <!-- Neck decorative borders -->
+
+              <path
+                d="M251 68L246 490
+                   M299 68L304 490"
+                stroke="#d7b185"
+                stroke-width="2.2"
+                fill="none"/>
+
+              <path
+                d="M255 70L250 487
+                   M295 70L300 487"
+                stroke="#f0cf9f"
+                stroke-width=".7"
+                stroke-dasharray="2 4"
+                fill="none"/>
+
+              <!-- Headstock -->
+
+              <path
+                d="M248 58
+                   L246 41
+                   Q250 28 263 28
+                   L266 19
+                   Q275 11 284 19
+                   L287 28
+                   Q300 28 304 41
+                   L302 58Z"
+                fill="url(#neckWood)"
+                stroke="#432315"
+                stroke-width="2"/>
+
+              <rect x="246" y="50"
+                width="58" height="9" rx="4"
+                fill="url(#ivory)"/>
+
+              <rect x="249" y="60"
+                width="52" height="5" rx="2"
+                fill="#512b19"/>
+
+              <circle cx="275" cy="36"
+                r="8" fill="none"
+                stroke="#dfb57c"
+                stroke-width="1.5"/>
+
+              <circle cx="275" cy="36"
+                r="3" fill="#dfb57c"/>
+
+              <!-- Four tuning pegs -->
+
+              <g filter="url(#pegShadow)">
+
+                <use href="#tuningPeg"
+                  transform="translate(294 82)"/>
+
+                <use href="#tuningPeg"
+                  transform="translate(256 111) scale(-1 1)"/>
+
+                <use href="#tuningPeg"
+                  transform="translate(295 140)"/>
+
+                <use href="#tuningPeg"
+                  transform="translate(255 169) scale(-1 1)"/>
+
+              </g>
+
+              <!-- Tuning peg sockets -->
+
+              <g fill="#381d11"
+                stroke="#ae7549"
+                stroke-width="1.5">
+
+                <circle cx="289" cy="82" r="6.5"/>
+                <circle cx="261" cy="111" r="6.5"/>
+                <circle cx="289" cy="140" r="6.5"/>
+                <circle cx="261" cy="169" r="6.5"/>
+
+              </g>
+
+              <!-- Thin head strings -->
+
+              <g fill="none"
+                stroke="#e2d0a9"
+                stroke-width="1">
+
+                <path d="M289 82L286 196"/>
+                <path d="M261 111L264 196"/>
+                <path d="M289 140L279 196"/>
+                <path d="M261 169L272 196"/>
+
+              </g>
+
+              <!-- Top bridge / nut -->
+
+              <rect
+                x="250" y="192"
+                width="50" height="10"
+                rx="3"
+                fill="url(#ivory)"
+                stroke="#947149"/>
+
+              <rect
+                x="251" y="202"
+                width="48" height="3"
+                fill="#3c2113"/>
+
+              <!-- Neck inlays -->
+
+              <g id="neckInlays"></g>
+
+              <!-- Traditional carved neck joint -->
+
+              <path
+                d="M241 467
+                   Q275 454 309 467
+                   L319 508
+                   Q276 527 231 508Z"
+                fill="url(#neckWood)"
+                stroke="#512c1a"
+                stroke-width="2"/>
+
+              <path
+                d="M242 468Q275 480 308 468
+                   M239 478Q275 493 311 478
+                   M236 491Q275 506 314 491"
+                fill="none"
+                stroke="#d5ad79"
+                stroke-width="2"/>
+
+              <!-- Soundboard -->
+
+              <path
+                d="M250 486
+                   C244 537 164 546 143 621
+                   C121 700 169 769 269 775
+                   C370 777 424 710 402 625
+                   C383 552 307 536 302 486Z"
+                fill="url(#soundboard)"
+                stroke="#4b2615"
+                stroke-width="5"/>
+
+              <g clip-path="url(#boardClip)">
+
+                <rect x="120" y="485"
+                  width="310" height="300"
+                  fill="url(#bodyGrain)"/>
+
+                <g id="bodyWoodLines"></g>
+
+                <path
+                  d="M119 540
+                     Q230 455 399 541
+                     Q245 530 146 742Z"
+                  fill="url(#woodShine)"
+                  opacity=".7"/>
+
+              </g>
+
+              <!-- Cream ornamental edge -->
+
+              <path
+                d="M253 494
+                   C244 545 171 550 150 624
+                   C128 699 178 762 270 768
+                   C366 770 414 704 395 628
+                   C377 559 307 543 299 494"
+                fill="none"
+                stroke="url(#ivory)"
+                stroke-width="5"/>
+
+              <path
+                d="M255 504
+                   C242 550 179 557 159 627
+                   C138 696 183 752 270 759
+                   C355 761 404 704 386 631
+                   C368 567 305 552 296 504"
+                fill="none"
+                stroke="#66351f"
+                stroke-width="1.7"/>
+
+              <path
+                d="M255 511
+                   C242 557 185 564 165 629
+                   C146 694 190 745 270 752
+                   C351 754 396 701 380 634
+                   C363 573 305 559 295 511"
+                fill="none"
+                stroke="#e3bd88"
+                stroke-width="2"
+                stroke-dasharray="2 5"/>
+
+              <!-- Floral inlays -->
+
+              <g id="leftFlower"
+                 transform="translate(207 616)"></g>
+
+              <g id="rightFlower"
+                 transform="translate(343 616)"></g>
+
+              <g id="lowerFlower"
+                 transform="translate(275 721) scale(.72)"></g>
+
+              <!-- Engraved vines -->
+
+              <g stroke="#e1ba83"
+                 fill="none"
+                 stroke-width="1.7"
+                 opacity=".85">
+
+                <path d="M208 640
+                  C170 659 194 702 230 698
+                  C258 696 251 677 239 680"/>
+
+                <path d="M342 640
+                  C380 659 356 702 320 698
+                  C292 696 299 677 311 680"/>
+
+                <path d="M220 598
+                  Q218 560 254 550"/>
+
+                <path d="M330 598
+                  Q332 560 296 550"/>
+
+              </g>
+
+              <g fill="#e0bf91">
+
+                <path d="M188 670Q171 660 181 648Q196 655 188 670"/>
+                <path d="M362 670Q379 660 369 648Q354 655 362 670"/>
+
+                <path d="M217 699Q196 718 192 700Q202 686 217 699"/>
+                <path d="M333 699Q354 718 358 700Q348 686 333 699"/>
+
+              </g>
+
+              <!-- Main jawari bridge -->
+
+              <g filter="url(#pegShadow)">
+
+                <path
+                  d="M225 652
+                     Q275 640 325 652
+                     L318 680
+                     Q275 672 232 680Z"
+                  fill="#693b23"
+                  stroke="#482414"
+                  stroke-width="2"/>
+
+                <path
+                  d="M229 645
+                     Q275 631 321 645
+                     L323 660
+                     Q275 650 227 660Z"
+                  fill="url(#ivory)"
+                  stroke="#9e7a4c"
+                  stroke-width="1.6"/>
+
+                <path
+                  d="M231 646Q275 636 319 646"
+                  fill="none"
+                  stroke="#fff0d0"
+                  stroke-width="2"/>
+
+                <path d="M235 661V674M315 661V674"
+                  stroke="#a17a50"
+                  stroke-width="3"/>
+
+              </g>
+
+              <!-- Lower string anchor -->
+
+              <path
+                d="M250 743
+                   Q275 733 300 743
+                   L294 762
+                   Q275 768 256 762Z"
+                fill="url(#neckWood)"
+                stroke="#422215"
+                stroke-width="1.5"/>
+
+              <rect
+                x="255" y="744"
+                width="40" height="7"
+                rx="3" fill="url(#ivory)"/>
+
+              <!-- String shadows -->
+
+              <g fill="none"
+                 stroke="#482611"
+                 stroke-width="1.3"
+                 opacity=".42"
+                 transform="translate(2 1)">
+
+                <path d="M264 200L255 648L264 746"/>
+                <path d="M272 200L268 645L271 746"/>
+                <path d="M279 200L282 645L279 746"/>
+                <path d="M286 200L295 648L286 746"/>
+
+              </g>
+
+              <!-- Four metallic strings -->
+
+              <g fill="none" stroke-linecap="round">
+
+                <path class="tanpura-string"
+                  d="M264 200L255 648L264 746"
+                  stroke="#e5d8b9"
+                  stroke-width="1.35"/>
+
+                <path class="tanpura-string"
+                  d="M272 200L268 645L271 746"
+                  stroke="#f2ead5"
+                  stroke-width="1.15"/>
+
+                <path class="tanpura-string"
+                  d="M279 200L282 645L279 746"
+                  stroke="#ded1b5"
+                  stroke-width="1.15"/>
+
+                <path class="tanpura-string"
+                  d="M286 200L295 648L286 746"
+                  stroke="#d3b77b"
+                  stroke-width="1.65"/>
+
+              </g>
+
+              <!-- Fine tuning beads -->
+
+              <g stroke="#715035" stroke-width=".8">
+
+                <ellipse cx="260" cy="701"
+                  rx="4" ry="7" fill="url(#ivory)"/>
+
+                <ellipse cx="270" cy="692"
+                  rx="4" ry="7" fill="url(#ivory)"/>
+
+                <ellipse cx="281" cy="697"
+                  rx="4" ry="7" fill="url(#ivory)"/>
+
+                <ellipse cx="290" cy="706"
+                  rx="4" ry="7" fill="url(#ivory)"/>
+
+              </g>
+
+            </g>
+
+          </svg>
+
+        </div>
+
+      </div>
+
+      <!-- Actual MP3 player -->
+
+      <button class="audio-control"
+        id="tanpuraPlay"
+        aria-label="Play Tanpura recording"
+        aria-pressed="false">
+
+        <span class="audio-button">
+
+          <svg aria-hidden="true">
+            <use href="#play-icon"/>
+          </svg>
+
+        </span>
+
+        <span class="audio-copy">
+
+          <strong id="audioTitle">Listen to Tanpura</strong>
+
+          <small id="audioStatus" aria-live="polite">
+            Tap to play
+          </small>
+
+        </span>
+
+        <span class="equalizer" aria-hidden="true">
+          <i></i>
+          <i></i>
+          <i></i>
+          <i></i>
+          <i></i>
+        </span>
+
+      </button>
+
+    </div>
+
+  </div>
+
+</section>
+
+<!-- ==========================================================
+     MUSICAL DIVIDER
+========================================================== -->
+
+<div class="music-strip" aria-hidden="true">
+
+  <div class="marquee">
+
+    <div class="marquee-group">
+
+      <span>Sa</span><b>✦</b>
+      <span>Re</span><b>✦</b>
+      <span>Ga</span><b>✦</b>
+      <span>Ma</span><b>✦</b>
+      <span>Pa</span><b>✦</b>
+      <span>Dha</span><b>✦</b>
+      <span>Ni</span><b>✦</b>
+
+      <span>Learn.</span><b>✦</b>
+      <span>Decode.</span><b>✦</b>
+      <span>Practice.</span><b>✦</b>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ==========================================================
+     ABOUT
+========================================================== -->
+
+<section class="about" id="about">
+
+  <div class="container about-grid">
+
+    <div class="reveal">
+
+      <p class="about-label">
+        The idea behind Swaradhna
+      </p>
+
+      <svg class="about-decoration"
+           viewBox="0 0 180 180"
+           aria-hidden="true">
+
+        <g id="aboutMandala"
+           transform="translate(90 90)"></g>
+
+      </svg>
+
+    </div>
+
+    <div>
+
+      <h2 class="about-heading reveal"
+          style="--delay:.15s">
+
+        Learning music should feel as
+        <em>beautiful</em> as listening to it.
+
+      </h2>
+
+      <div class="about-bottom reveal"
+           style="--delay:.3s">
+
+        <p class="description">
+
+          Swaradhna brings together the art of music
+          and the possibilities of technology, helping
+          you understand melodies, recognize notes
+          and practice with greater clarity.
+
+        </p>
+
+        <a class="text-link" href="#how">
+          Discover how <span>→</span>
+        </a>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+<!-- ==========================================================
+     NOTE VISUALIZER
+========================================================== -->
+
+<section class="notes" id="notes">
+
+  <div class="container">
+
+    <div class="feature-head">
+
+      <div class="reveal">
+
+        <p class="section-label">
+          <span class="section-number">01.</span>
+          Note Visualizer
+        </p>
+
+        <h2 class="section-title">
+          Visualize<br>
+          <em>every note.</em>
+        </h2>
+
+      </div>
+
+      <p class="description reveal"
+         style="--delay:.2s">
+
+        Follow the movement of a melody.
+        Hear individual swaras and understand
+        the relationship between each musical note.
+
+      </p>
+
+    </div>
+
+    <div class="visualizer reveal scale-in"
+         style="--delay:.2s">
+
+      <div class="visualizer-top">
+
+        <strong>Note Visualizer</strong>
+
+        <small>Sa = C4 · Major scale</small>
+
+      </div>
+
+      <svg id="viz" viewBox="0 0 1000 455"
+        role="group" aria-label="Interactive musical scale">
+
+        <defs>
+
+          <linearGradient id="areaGradient"
+             x1="0%" y1="0%"
+             x2="0%" y2="100%">
+
+            <stop stop-color="#d9c3a9"
+              stop-opacity=".24"/>
+
+            <stop offset="1"
+              stop-color="#d9c3a9"
+              stop-opacity="0"/>
+
+          </linearGradient>
+
+        </defs>
+
+        <g id="vizGrid"></g>
+        <g id="vizPlot"></g>
+
+      </svg>
+
+      <div class="visualizer-bottom">
+
+        <button class="btn btn-light"
+           id="scalePlay" aria-pressed="false">
+
+          <svg aria-hidden="true">
+            <use href="#play-icon"/>
+          </svg>
+
+          <span>Play scale</span>
+
+        </button>
+
+        <div class="audio-progress">
+          <i id="scaleProgress"></i>
+        </div>
+
+        <div class="frequency">
+
+          <strong id="noteName">Sa</strong>
+
+          <span id="noteFrequency">261.63 Hz</span>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <p class="demo-tip reveal">
+      Select any point on the melody to hear the note.
+    </p>
+
+  </div>
+
+</section>
+
+<!-- ==========================================================
+     PIANO
+========================================================== -->
+
+<section class="chords" id="chords">
+
+  <div class="container">
+
+    <div class="feature-head">
+
+      <div class="reveal">
+
+        <p class="section-label">
+          <span class="section-number">02.</span>
+          Chord Finder
+        </p>
+
+        <h2 class="section-title">
+          Find the right<br>
+          <em>harmony.</em>
+        </h2>
+
+      </div>
+
+      <p class="description reveal"
+         style="--delay:.2s">
+
+        Discover which notes sound beautiful together.
+        Explore chords and hear their individual
+        character on an interactive piano.
+
+      </p>
+
+    </div>
+
+    <div class="chord-card reveal scale-in"
+         style="--delay:.2s">
+
+      <div class="chord-toolbar">
+
+        <div class="chord-tabs"
+             id="chordTabs"
+             role="group"
+             aria-label="Select chord"></div>
+
+        <div class="chord-name">
+
+          <strong id="chordName">C Major</strong>
+
+          <small id="chordNotes">C · E · G</small>
+
+        </div>
+
+      </div>
+
+      <div class="piano-shell">
+
+        <div class="keyboard"
+             id="keyboard"
+             aria-label="Interactive piano"
+             role="group"></div>
+
+      </div>
+
+      <div class="piano-bottom">
+
+        <span>Select a chord or play the piano keys.</span>
+
+        <button class="btn btn-primary" id="playChord">
+
+          <svg aria-hidden="true">
+            <use href="#play-icon"/>
+          </svg>
+
+          Play chord
+
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+<!-- ==========================================================
+     HOW IT WORKS
+========================================================== -->
+
+<section class="how" id="how">
+
+  <div class="container how-grid">
+
+    <div class="reveal from-left">
+
+      <h2 class="section-title">
+        How to<br>
+        <em>get started.</em>
+      </h2>
+
+      <div class="steps">
+
+        <button class="step active" aria-pressed="true">
+
+          <span class="step-number">01.</span>
+
+          <span>
+
+            <strong>Upload your music</strong>
+
+            <p>
+              Choose your favorite song or recording
+              and open it in Swaradhna.
+            </p>
+
+          </span>
+
+        </button>
+
+        <button class="step" aria-pressed="false">
+
+          <span class="step-number">02.</span>
+
+          <span>
+
+            <strong>Let AI find the notes</strong>
+
+            <p>
+              Analyze the music and arrange the
+              detected notes along a visual timeline.
+            </p>
+
+          </span>
+
+        </button>
+
+        <button class="step" aria-pressed="false">
+
+          <span class="step-number">03.</span>
+
+          <span>
+
+            <strong>Listen and practice</strong>
+
+            <p>
+              Follow the melody, revisit difficult
+              passages and practice at your own pace.
+            </p>
+
+          </span>
+
+        </button>
+
+      </div>
+
+      <a class="btn btn-primary how-cta"
+         href="https://github.com/krrish4666/swaradhana-ai/releases"
+         target="_blank" rel="noopener noreferrer">
+
+        Get started
+
+        <svg aria-hidden="true">
+          <use href="#arrow-icon"/>
+        </svg>
+
+      </a>
+
+    </div>
+
+    <div class="how-art reveal from-right"
+         style="--delay:.2s">
+
+      <svg viewBox="0 0 560 480"
+        role="img"
+        aria-label="Music analysis and upload demonstration">
+
+        <defs>
+
+          <filter id="windowShadow"
+             x="-40%" y="-40%"
+             width="180%" height="200%">
+
+            <feDropShadow dx="0" dy="18"
+              stdDeviation="16"
+              flood-color="#734b34"
+              flood-opacity=".22"/>
+
+          </filter>
+
+        </defs>
+
+        <circle cx="280" cy="240" r="215"
+          fill="none" stroke="#a67458"
+          stroke-dasharray="2 8" opacity=".5"/>
+
+        <g filter="url(#windowShadow)">
+
+          <rect x="45" y="65"
+             width="470" height="350"
+             rx="24" fill="#f4ede5"/>
+
+          <path d="M45 120H515"
+             stroke="#d9c3a9"/>
+
+          <circle cx="72" cy="93" r="5" fill="#a67458"/>
+          <circle cx="89" cy="93" r="5" fill="#bf9b7a"/>
+          <circle cx="106" cy="93" r="5" fill="#734b34"/>
+
+          <text x="280" y="100"
+             font-family="Times New Roman,serif"
+             font-size="22" text-anchor="middle"
+             fill="#734b34">
+
+            Swaradhna
+
+          </text>
+
+        </g>
+
+        <!-- Upload -->
+
+        <g class="step-art active">
+
+          <rect x="80" y="150"
+             width="400" height="230"
+             rx="15"
+             fill="#e9e2d8"
+             stroke="#bf9b7a"
+             stroke-dasharray="6 7"/>
+
+          <g class="file">
+
+            <g filter="url(#windowShadow)">
+
+              <path d="M228 170H301L333 202V300H228Z"
+                fill="#f9f3e9"
+                stroke="#bf9b7a"/>
+
+              <path d="M301 170V202H333"
+                fill="#d9c3a9"
+                stroke="#bf9b7a"/>
+
+            </g>
+
+            <g id="fileWave"></g>
+
+          </g>
+
+          <text x="280" y="345"
+            font-family="Poppins,sans-serif"
+            font-size="15"
+            text-anchor="middle" fill="#734b34">
+
+            Add your music
+
+          </text>
+
+        </g>
+
+        <!-- Analysis -->
+
+        <g class="step-art">
+
+          <text x="85" y="165"
+             font-size="15"
+             font-family="Poppins,sans-serif"
+             fill="#734b34">
+
+            Analyzing your melody...
+
+          </text>
+
+          <g id="analysisGrid"></g>
+          <g id="analysisWave"></g>
+
+          <path class="scanner"
+            d="M100 190V345"
+            stroke="#734b34"
+            stroke-width="3"/>
+
+          <rect x="85" y="370"
+            width="390" height="7"
+            rx="3" fill="#d9c3a9"/>
+
+          <rect x="85" y="370"
+            width="255" height="7"
+            rx="3" fill="#a67458"/>
+
+        </g>
+
+        <!-- Output -->
+
+        <g class="step-art">
+
+          <text x="85" y="165"
+            font-size="15"
+            font-family="Poppins,sans-serif"
+            fill="#734b34">
+
+            Your notes are ready
+
+          </text>
+
+          <g id="outputGrid"></g>
+
+          <path
+            d="M100 304
+               C130 304 130 266 158 266
+               S190 227 216 227
+               S240 203 274 203
+               S300 239 332 239
+               S360 266 390 266
+               S414 304 444 304"
+            stroke="#a67458"
+            stroke-width="3"
+            fill="none"/>
+
+          <g id="outputDots"></g>
+
+          <path class="scanner"
+            d="M100 190V325"
+            stroke="#734b34"
+            stroke-dasharray="4 4"
+            stroke-width="2"/>
+
+          <rect x="85" y="355"
+            width="390" height="35"
+            rx="17" fill="#d9c3a9"/>
+
+          <circle cx="105" cy="372" r="14"
+            fill="#734b34"/>
+
+          <path d="M101 366L112 372L101 379Z"
+            fill="#f4ede5"/>
+
+          <path d="M135 372H450"
+            stroke="#bf9b7a"
+            stroke-width="3"
+            stroke-linecap="round"/>
+
+        </g>
+
+      </svg>
+
+    </div>
+
+  </div>
+
+</section>
+
+<!-- ==========================================================
+     KNOW MORE
+========================================================== -->
+
+<section class="know" id="know">
+
+  <div class="container know-grid">
+
+    <div class="reveal">
+
+      <h2 class="section-title">
+        Know more<br>
+        <em>about us.</em>
+      </h2>
+
+      <p class="description">
+
+        Discover the idea behind Swaradhna,
+        its features, and how it can become
+        a part of your musical journey.
+
+      </p>
+
+      <a class="text-link"
+         href="https://github.com/krrish4666/swaradhana-ai"
+         target="_blank" rel="noopener noreferrer">
+
+        Explore GitHub <span>↗</span>
+
+      </a>
+
+    </div>
+
+    <div class="faq-list reveal"
+         style="--delay:.2s">
+
+      <article class="faq open">
+
+        <button class="faq-button" aria-expanded="true">
+
+          What is Swaradhna?
+
+          <span class="faq-icon">+</span>
+
+        </button>
+
+        <div class="faq-answer">
+
+          <div>
+
+            <p>
+              Swaradhna is a music learning tool designed
+              to make melodies easier to understand through
+              note visualization and chord exploration.
+            </p>
+
+          </div>
+
+        </div>
+
+      </article>
+
+      <article class="faq">
+
+        <button class="faq-button" aria-expanded="false">
+
+          How does note detection work?
+
+          <span class="faq-icon">+</span>
+
+        </button>
+
+        <div class="faq-answer">
+
+          <div>
+
+            <p>
+              The software analyzes audio to estimate
+              musical pitches and associate them with
+              notes on a timeline. Results may vary
+              depending on the recording quality and
+              complexity of the music.
+            </p>
+
+          </div>
+
+        </div>
+
+      </article>
+
+      <article class="faq">
+
+        <button class="faq-button" aria-expanded="false">
+
+          Can I explore Indian classical notes?
+
+          <span class="faq-icon">+</span>
+
+        </button>
+
+        <div class="faq-answer">
+
+          <div>
+
+            <p>
+              The demonstration connects Sa, Re, Ga,
+              Ma, Pa, Dha and Ni with Western notes.
+              It uses C as the reference Sa, although
+              Sa can be established at different pitches.
+            </p>
+
+          </div>
+
+        </div>
+
+      </article>
+
+      <article class="faq">
+
+        <button class="faq-button" aria-expanded="false">
+
+          Is Swaradhna suitable for beginners?
+
+          <span class="faq-icon">+</span>
+
+        </button>
+
+        <div class="faq-answer">
+
+          <div>
+
+            <p>
+              You can begin by listening to individual
+              notes and exploring simple chords. The
+              visual demonstrations require no prior
+              knowledge of music theory.
+            </p>
+
+          </div>
+
+        </div>
+
+      </article>
+
+      <article class="faq">
+
+        <button class="faq-button" aria-expanded="false">
+
+          Where can I download Swaradhna?
+
+          <span class="faq-icon">+</span>
+
+        </button>
+
+        <div class="faq-answer">
+
+          <div>
+
+            <p>
+              Visit the official GitHub repository
+              to explore available releases, installation
+              instructions and project updates.
+            </p>
+
+          </div>
+
+        </div>
+
+      </article>
+
+    </div>
+
+  </div>
+
+</section>
+
+<!-- ==========================================================
+     FINAL CALL TO ACTION
+========================================================== -->
+
+<section class="cta">
+
+  <div class="container">
+
+    <div class="cta-card reveal scale-in">
+
+      <svg class="cta-bg"
+         viewBox="0 0 1200 500"
+         preserveAspectRatio="xMidYMid slice"
+         aria-hidden="true">
+
+        <g id="ctaMandalaLeft"
+           transform="translate(15 250) scale(3.4)">
+        </g>
+
+        <g id="ctaMandalaRight"
+           transform="translate(1185 250) scale(3.4)">
+        </g>
+
+      </svg>
+
+      <div class="reveal" style="--delay:.18s">
+
+        <h2>
+          Download and Try<br>
+          <em>for Yourself Today!</em>
+        </h2>
+
+        <div class="cta-actions">
+
+          <a class="btn btn-light"
+            href="https://github.com/krrish4666/swaradhana-ai/releases"
+            target="_blank" rel="noopener noreferrer">
+
+            Download Swaradhna
+
+            <svg aria-hidden="true">
+              <use href="#download-icon"/>
+            </svg>
+
+          </a>
+
+          <a class="btn cta-outline"
+            href="https://github.com/krrish4666/swaradhana-ai"
+            target="_blank" rel="noopener noreferrer">
+
+            <svg aria-hidden="true">
+              <use href="#github-icon"/>
+            </svg>
+
+            GitHub
+
+          </a>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+</main>
+
+<!-- ==========================================================
+     FOOTER
+========================================================== -->
+
+<footer class="footer">
+
+  <div class="container">
+
+    <div class="footer-grid">
+
+      <div class="footer-brand">
+
+        <a href="#home" class="logo">
+
+          <svg aria-hidden="true">
+            <use href="#brand-icon"/>
+          </svg>
+
+          Swaradhna
+
+        </a>
+
+        <p>
+          Making Music easier to learn,
+          decode and practice.
+        </p>
+
+      </div>
+
+      <div class="footer-col">
+
+        <h3>Product</h3>
+
+        <a href="#notes">Note Visualizer</a>
+        <a href="#chords">Chord Finder</a>
+        <a href="#how">How it works</a>
+
+      </div>
+
+      <div class="footer-col">
+
+        <h3>Explore</h3>
+
+        <a href="#home">Home</a>
+        <a href="#about">About Us</a>
+        <a href="#know">Know More</a>
+
+      </div>
+
+      <div class="footer-col">
+
+        <h3>Resources</h3>
+
+        <a href="https://github.com/krrish4666/swaradhana-ai"
+           target="_blank" rel="noopener noreferrer">
+          GitHub ↗
+        </a>
+
+        <a href="https://github.com/krrish4666/swaradhana-ai/releases"
+           target="_blank" rel="noopener noreferrer">
+          Releases ↗
+        </a>
+
+        <a href="https://github.com/krrish4666/swaradhana-ai/issues"
+           target="_blank" rel="noopener noreferrer">
+          Report an issue ↗
+        </a>
+
+        <a href="https://github.com/krrish4666/swaradhana-ai#readme"
+           target="_blank" rel="noopener noreferrer">
+          Documentation ↗
+        </a>
+
+      </div>
+
+    </div>
+
+    <div class="footer-wordmark" aria-hidden="true">
+      SWARADHNA
+    </div>
+
+    <div class="footer-bottom">
+
+      <span>
+        © <span id="year"></span> Swaradhna
+      </span>
+
+      <span>Made with a love for music.</span>
+
+      <a href="#home">Back to top ↑</a>
+
+    </div>
+
+  </div>
+
+</footer>
+
+<!-- ==========================================================
+     JAVASCRIPT
+========================================================== -->
+
+<script>
+
+const $ = selector => document.querySelector(selector);
+
+const $$ = selector => [
+  ...document.querySelectorAll(selector)
+];
+
+const NS = "http://www.w3.org/2000/svg";
+
+const reducedMotion =
+  matchMedia("(prefers-reduced-motion: reduce)");
+
+const clamp = (n,min,max) =>
+  Math.max(min,Math.min(max,n));
+
+function svgElement(tag,attributes={},parent=null){
+
+  const element = document.createElementNS(NS,tag);
+
+  Object.entries(attributes).forEach(([key,value])=>{
+    element.setAttribute(key,value);
+  });
+
+  if(parent) parent.appendChild(element);
+
+  return element;
+
+}
+
+/* ==========================================================
+   TANPURA DECORATIVE DETAILS
+========================================================== */
+
+function drawFlower(parent){
+
+  for(let i=0;i<12;i++){
+
+    svgElement("use",{
+      href:"#petal",
+      transform:`rotate(${i*30})`
+    },parent);
+
+  }
+
+  svgElement("circle",{
+    cx:0,
+    cy:0,
+    r:6,
+    fill:"#6b3921",
+    stroke:"#efce9b",
+    "stroke-width":1.5
+  },parent);
+
+  svgElement("circle",{
+    cx:0,
+    cy:0,
+    r:2.5,
+    fill:"#efce9b"
+  },parent);
+
+}
+
+drawFlower($("#leftFlower"));
+drawFlower($("#rightFlower"));
+drawFlower($("#lowerFlower"));
+
+/* Fine wood grain */
+
+for(let i=0;i<50;i++){
+
+  const x = 138+i*5.8;
+
+  const bend = Math.sin(i*1.7)*9;
+
+  svgElement("path",{
+
+    d:`M${x} 510
+       Q${x+bend} 580 ${x} 630
+       T${x+bend} 780`,
+
+    fill:"none",
+
+    stroke:i%3===0 ? "#f7bc89" : "#4f2514",
+
+    "stroke-width":.65,
+
+    opacity:i%3===0 ? .13 : .15
+
+  },$("#bodyWoodLines"));
+
+}
+
+/* Neck inlay details */
+
+for(let i=0;i<9;i++){
+
+  const y = 224+i*27;
+
+  [253,297].forEach(x=>{
+
+    svgElement("path",{
+
+      d:`M${x} ${y-3}
+         L${x+2} ${y}
+         L${x} ${y+3}
+         L${x-2} ${y}Z`,
+
+      fill:"#e1bb86",
+      opacity:.85
+
+    },$("#neckInlays"));
+
+  });
+
+}
+
+/* ==========================================================
+   INDIAN ORNAMENTAL MANDALAS
+========================================================== */
+
+function drawMandala(parent,color){
+
+  [14,22,40,58,73,81].forEach(radius=>{
+
+    svgElement("circle",{
+      cx:0,
+      cy:0,
+      r:radius,
+      fill:"none",
+      stroke:color,
+      "stroke-width":.8
+    },parent);
+
+  });
+
+  for(let i=0;i<24;i++){
+
+    svgElement("path",{
+
+      d:"M0 -22 Q-10 -39 0 -57 Q10 -39 0 -22Z",
+
+      fill:"none",
+
+      stroke:color,
+
+      "stroke-width":.8,
+
+      transform:`rotate(${i*15})`
+
+    },parent);
+
+    svgElement("path",{
+
+      d:"M0 -58 Q-6 -67 0 -79 Q6 -67 0 -58Z",
+
+      fill:"none",
+
+      stroke:color,
+
+      "stroke-width":.7,
+
+      transform:`rotate(${i*15})`
+
+    },parent);
+
+    svgElement("circle",{
+
+      cx:0,
+      cy:-66,
+      r:1.8,
+      fill:color,
+      transform:`rotate(${i*15+7.5})`
+
+    },parent);
+
+  }
+
+}
+
+drawMandala($("#aboutMandala"),"#a67458");
+
+drawMandala($("#ctaMandalaLeft"),"#d9c3a9");
+
+drawMandala($("#ctaMandalaRight"),"#d9c3a9");
+
+/* ==========================================================
+   TANPURA MP3 PLAYBACK
+========================================================== */
+
+const tanpuraAudio = $("#tanpuraAudio");
+
+const tanpuraPlay = $("#tanpuraPlay");
+
+const heroArt = $("#heroArt");
+
+const audioTitle = $("#audioTitle");
+
+const audioStatus = $("#audioStatus");
+
+tanpuraAudio.volume = .75;
+
+function updateTanpuraUI(playing){
+
+  heroArt.classList.toggle("playing",playing);
+
+  tanpuraPlay.setAttribute(
+    "aria-pressed",
+    String(playing)
+  );
+
+  tanpuraPlay.setAttribute(
+    "aria-label",
+    playing
+      ? "Pause Tanpura recording"
+      : "Play Tanpura recording"
+  );
+
+  tanpuraPlay.querySelector("use").setAttribute(
+    "href",
+    playing ? "#pause-icon" : "#play-icon"
+  );
+
+  audioTitle.textContent =
+    playing ? "Tanpura" : "Listen to Tanpura";
+
+  audioStatus.textContent =
+    playing ? "Now playing" : "Tap to play";
+
+}
+
+function pauseTanpura(){
+
+  tanpuraAudio.pause();
+
+  updateTanpuraUI(false);
+
+}
+
+tanpuraPlay.addEventListener("click",async()=>{
+
+  if(!tanpuraAudio.paused){
+
+    pauseTanpura();
+
+    return;
+
+  }
+
+  try{
+
+    stopScale();
+
+    audioStatus.textContent = "Loading recording...";
+
+    await tanpuraAudio.play();
+
+    updateTanpuraUI(true);
+
+  }catch(error){
+
+    updateTanpuraUI(false);
+
+    audioStatus.textContent =
+      "Unable to play sound.mp3";
+
+    console.warn(
+      "Place sound.mp3 beside index.html",
+      error
+    );
+
+  }
+
+});
+
+tanpuraAudio.addEventListener("play",()=>{
+  updateTanpuraUI(true);
+});
+
+tanpuraAudio.addEventListener("pause",()=>{
+  updateTanpuraUI(false);
+});
+
+tanpuraAudio.addEventListener("error",()=>{
+
+  updateTanpuraUI(false);
+
+  audioStatus.textContent = "Recording unavailable";
+
+});
+
+/* ==========================================================
+   TANPURA PARALLAX
+========================================================== */
+
+const tanpuraTilt = $("#tanpuraTilt");
+
+heroArt.addEventListener("pointermove",event=>{
+
+  if(
+    reducedMotion.matches ||
+    event.pointerType !== "mouse"
+  ) return;
+
+  const rect = heroArt.getBoundingClientRect();
+
+  const x =
+    (event.clientX-rect.left)/rect.width-.5;
+
+  const y =
+    (event.clientY-rect.top)/rect.height-.5;
+
+  tanpuraTilt.style.transform = `
+
+    perspective(1200px)
+
+    rotateY(${x*10}deg)
+
+    rotateX(${-y*7}deg)
+
+    translate3d(${x*12}px,${y*10}px,0)
+
+  `;
+
+});
+
+heroArt.addEventListener("pointerleave",()=>{
+
+  tanpuraTilt.style.transform = "";
+
+});
+
+/* ==========================================================
+   NAVIGATION
+========================================================== */
+
+const menuToggle = $("#menuToggle");
+
+const navLinks = $("#navLinks");
+
+function closeMenu(){
+
+  navLinks.classList.remove("open");
+
+  menuToggle.classList.remove("open");
+
+  menuToggle.setAttribute("aria-expanded","false");
+
+}
+
+menuToggle.addEventListener("click",()=>{
+
+  const open = navLinks.classList.toggle("open");
+
+  menuToggle.classList.toggle("open",open);
+
+  menuToggle.setAttribute(
+    "aria-expanded",String(open)
+  );
+
+});
+
+document.addEventListener("keydown",event=>{
+
+  if(event.key==="Escape") closeMenu();
+
+});
+
+/* ==========================================================
+   BUTTERY SMOOTH NAVIGATION
+========================================================== */
+
+let scrollFrame;
+
+function cancelScroll(){
+
+  cancelAnimationFrame(scrollFrame);
+
+}
+
+function smoothScroll(target){
+
+  cancelScroll();
+
+  const start = window.scrollY;
+
+  const destination = clamp(
+
+    target.getBoundingClientRect().top+start-76,
+
+    0,
+
+    document.documentElement.scrollHeight-innerHeight
+
+  );
+
+  const distance = destination-start;
+
+  if(reducedMotion.matches){
+
+    window.scrollTo(0,destination);
+
+    return;
+
+  }
+
+  const duration = clamp(
+    Math.abs(distance)*.4,
+    900,
+    1800
+  );
+
+  const startTime = performance.now();
+
+  function ease(t){
+
+    return t<.5
+      ? 16*t*t*t*t*t
+      : 1-Math.pow(-2*t+2,5)/2;
+
+  }
+
+  function frame(now){
+
+    const progress = clamp(
+      (now-startTime)/duration,
+      0,1
+    );
+
+    window.scrollTo(
+      0,
+      start+distance*ease(progress)
+    );
+
+    if(progress<1){
+
+      scrollFrame = requestAnimationFrame(frame);
+
+    }
+
+  }
+
+  scrollFrame = requestAnimationFrame(frame);
+
+}
+
+$$('a[href^="#"]').forEach(link=>{
+
+  link.addEventListener("click",event=>{
+
+    const hash = link.getAttribute("href");
+
+    if(hash.length<2) return;
+
+    const target =
+      document.getElementById(hash.slice(1));
+
+    if(!target) return;
+
+    event.preventDefault();
+
+    closeMenu();
+
+    smoothScroll(target);
+
+    if(location.hash!==hash){
+
+      history.pushState(null,"",hash);
+
+    }
+
+  });
+
+});
+
+["wheel","touchstart","pointerdown"].forEach(type=>{
+
+  addEventListener(type,cancelScroll,{passive:true});
+
+});
+
+addEventListener("keydown",event=>{
+
+  if([
+    "ArrowUp","ArrowDown","PageUp",
+    "PageDown","Home","End"," "
+  ].includes(event.key)){
+
+    cancelScroll();
+
+  }
+
+});
+
+/* ==========================================================
+   SCROLL ANIMATIONS
+========================================================== */
+
+if("IntersectionObserver" in window){
+
+  const revealObserver =
+    new IntersectionObserver(entries=>{
+
+      entries.forEach(entry=>{
+
+        if(entry.isIntersecting){
+
+          entry.target.classList.add("visible");
+
+          revealObserver.unobserve(entry.target);
+
+        }
+
+      });
+
+    },{
+
+      threshold:.12,
+
+      rootMargin:"0px 0px -35px 0px"
+
+    });
+
+  $$(".reveal").forEach(element=>{
+
+    revealObserver.observe(element);
+
+  });
+
+}else{
+
+  $$(".reveal").forEach(element=>{
+
+    element.classList.add("visible");
+
+  });
+
+}
+
+let ticking = false;
+
+function updateScroll(){
+
+  const y = window.scrollY;
+
+  $("#header").classList.toggle("scrolled",y>35);
+
+  const max =
+    document.documentElement.scrollHeight-innerHeight;
+
+  $("#progress").style.transform =
+    `scaleX(${max ? y/max : 0})`;
+
+  if(
+    !reducedMotion.matches &&
+    innerWidth>850 &&
+    y<innerHeight*1.5
+  ){
+
+    $("#tanpuraParallax").style.transform =
+      `translate3d(0,${y*.1}px,0)`;
+
+  }else{
+
+    $("#tanpuraParallax").style.transform = "";
+
+  }
+
+  let current = "home";
+
+  [
+    ["home","home"],
+    ["about","about"],
+    ["notes","notes"],
+    ["chords","notes"],
+    ["how","how"],
+    ["know","know"]
+  ].forEach(([id,navId])=>{
+
+    const rect =
+      document.getElementById(id).getBoundingClientRect();
+
+    if(rect.top<innerHeight*.4){
+
+      current = navId;
+
+    }
+
+  });
+
+  $$(".nav-links a").forEach(link=>{
+
+    link.classList.toggle(
+
+      "active",
+
+      link.getAttribute("href")==="#"+current
+
+    );
+
+  });
+
+  ticking = false;
+
+}
+
+addEventListener("scroll",()=>{
+
+  if(!ticking){
+
+    requestAnimationFrame(updateScroll);
+
+    ticking = true;
+
+  }
+
+},{passive:true});
+
+addEventListener("resize",()=>{
+
+  if(innerWidth>850) closeMenu();
+
+  updateScroll();
+
+});
+
+updateScroll();
+
+/* Marquee */
+
+$(".marquee").appendChild(
+  $(".marquee-group").cloneNode(true)
+);
+
+/* ==========================================================
+   WEB AUDIO ENGINE FOR NOTES AND PIANO
+========================================================== */
+
+let audioContext;
+
+let masterGain;
+
+const voices = new Set();
+
+async function unlockAudio(){
+
+  try{
+
+    const AudioContext =
+      window.AudioContext || window.webkitAudioContext;
+
+    if(!AudioContext) return false;
+
+    if(!audioContext){
+
+      audioContext = new AudioContext();
+
+      masterGain = audioContext.createGain();
+
+      masterGain.gain.value = .6;
+
+      const compressor =
+        audioContext.createDynamicsCompressor();
+
+      masterGain.connect(compressor);
+
+      compressor.connect(audioContext.destination);
+
+    }
+
+    if(audioContext.state==="suspended"){
+
+      await audioContext.resume();
+
+    }
+
+    return audioContext.state==="running";
+
+  }catch(error){
+
+    console.warn("Web Audio unavailable",error);
+
+    return false;
+
+  }
+
+}
+
+function tone(
+  frequency,
+  duration=1.5,
+  volume=.19,
+  delay=0,
+  owner="manual"
+){
+
+  if(!audioContext) return;
+
+  const start = audioContext.currentTime+delay;
+
+  const envelope = audioContext.createGain();
+
+  envelope.gain.setValueAtTime(.0001,start);
+
+  envelope.gain.exponentialRampToValueAtTime(
+    volume,start+.015
+  );
+
+  envelope.gain.exponentialRampToValueAtTime(
+    volume*.55,start+.15
+  );
+
+  envelope.gain.exponentialRampToValueAtTime(
+    .0001,start+duration
+  );
+
+  envelope.connect(masterGain);
+
+  const voice = {
+    owner,
+    envelope,
+    oscillators:[]
+  };
+
+  [
+    [1,1],
+    [2,.25],
+    [3,.1],
+    [4,.04]
+  ].forEach(([multiple,level])=>{
+
+    const oscillator =
+      audioContext.createOscillator();
+
+    const gain =
+      audioContext.createGain();
+
+    oscillator.type = "sine";
+
+    oscillator.frequency.value =
+      frequency*multiple;
+
+    gain.gain.value = level;
+
+    oscillator.connect(gain);
+
+    gain.connect(envelope);
+
+    oscillator.start(start);
+
+    oscillator.stop(start+duration+.05);
+
+    voice.oscillators.push(oscillator);
+
+  });
+
+  voices.add(voice);
+
+  voice.oscillators[0].onended=()=>{
+
+    voices.delete(voice);
+
+    envelope.disconnect();
+
+  };
+
+}
+
+function stopVoices(owner){
+
+  if(!audioContext) return;
+
+  const now = audioContext.currentTime;
+
+  [...voices].forEach(voice=>{
+
+    if(voice.owner!==owner) return;
+
+    voice.envelope.gain.cancelScheduledValues(now);
+
+    voice.envelope.gain.setTargetAtTime(
+      .0001,now,.015
+    );
+
+    voice.oscillators.forEach(oscillator=>{
+
+      try{
+
+        oscillator.stop(now+.08);
+
+      }catch(error){}
+
+    });
+
+    voices.delete(voice);
+
+  });
+
+}
+
+/* ==========================================================
+   NOTE VISUALIZER
+========================================================== */
+
+const NOTES = [
+
+  ["Sa","सा","C4",261.63],
+  ["Re","रे","D4",293.66],
+  ["Ga","ग","E4",329.63],
+  ["Ma","म","F4",349.23],
+  ["Pa","प","G4",392.00],
+  ["Dha","ध","A4",440.00],
+  ["Ni","नि","B4",493.88],
+  ["Sa","सां","C5",523.25]
+
+];
+
+const SEQUENCE = [
+  0,1,2,3,4,5,6,7,6,5,4,3,2,1,0
+];
+
+const Y = index=>385-index*45;
+
+const lines = [];
+
+NOTES.forEach((note,index)=>{
+
+  const y = Y(index);
+
+  const line = svgElement("line",{
+
+    x1:85,
+    x2:916,
+    y1:y,
+    y2:y,
+    class:"grid-line"
+
+  },$("#vizGrid"));
+
+  lines.push(line);
+
+  svgElement("text",{
+
+    x:58,
+    y:y+6,
+    "text-anchor":"end",
+    class:"note-label"
+
+  },$("#vizGrid")).textContent = note[1];
+
+  svgElement("text",{
+
+    x:940,
+    y:y+5,
+    class:"note-label"
+
+  },$("#vizGrid")).textContent = note[2];
+
+});
+
+const points = SEQUENCE.map((note,index)=>[
+
+  107+index*56,
+
+  Y(note)
+
+]);
+
+let curve = `M${points[0][0]} ${points[0][1]}`;
+
+for(let i=1;i<points.length;i++){
+
+  const [x1,y1] = points[i-1];
+
+  const [x2,y2] = points[i];
+
+  const middle = (x1+x2)/2;
+
+  curve+=` C${middle} ${y1}
+             ${middle} ${y2}
+             ${x2} ${y2}`;
+
+}
+
+svgElement("path",{
+
+  d:curve+" L891 405 L107 405Z",
+
+  fill:"url(#areaGradient)"
+
+},$("#vizPlot"));
+
+points.forEach(([x,y])=>{
+
+  svgElement("line",{
+
+    x1:x,
+    x2:x,
+    y1:y,
+    y2:405,
+
+    stroke:"#d9c3a9",
+
+    "stroke-opacity":.16,
+
+    "stroke-dasharray":"2 5"
+
+  },$("#vizPlot"));
+
+});
+
+svgElement("path",{
+
+  d:curve,
+
+  class:"viz-path",
+
+  pathLength:1
+
+},$("#vizPlot"));
+
+const nodes = points.map(([x,y],index)=>{
+
+  const note = NOTES[SEQUENCE[index]];
+
+  const group = svgElement("g",{
+
+    class:"note-node",
+
+    tabindex:0,
+
+    role:"button",
+
+    "aria-label":`Play ${note[0]}, ${note[2]}`
+
+  },$("#vizPlot"));
+
+  svgElement("circle",{
+
+    cx:x,
+    cy:y,
+    r:22,
+
+    fill:"transparent"
+
+  },group);
+
+  svgElement("circle",{
+
+    cx:x,
+    cy:y,
+    r:9,
+
+    class:"note-ring"
+
+  },group);
+
+  svgElement("circle",{
+
+    cx:x,
+    cy:y,
+    r:8,
+
+    class:"note-core"
+
+  },group);
+
+  svgElement("text",{
+
+    x,
+    y:y-22,
+
+    "text-anchor":"middle"
+
+  },group).textContent = note[0];
+
+  async function trigger(){
+
+    if(!await unlockAudio()) return;
+
+    pauseTanpura();
+
+    stopScale();
+
+    activateNote(index);
+
+    tone(note[3]);
+
+  }
+
+  group.addEventListener("click",trigger);
+
+  group.addEventListener("keydown",event=>{
+
+    if(event.key==="Enter" || event.key===" "){
+
+      event.preventDefault();
+
+      trigger();
+
+    }
+
+  });
+
+  return group;
+
+});
+
+let noteTimer;
+
+function activateNote(index){
+
+  const noteIndex = SEQUENCE[index];
+
+  const note = NOTES[noteIndex];
+
+  nodes.forEach(node=>{
+    node.classList.remove("active");
+  });
+
+  lines.forEach(line=>{
+    line.classList.remove("active");
+  });
+
+  nodes[index].classList.add("active");
+
+  lines[noteIndex].classList.add("active");
+
+  $("#noteName").textContent = note[0];
+
+  $("#noteFrequency").textContent =
+    note[3].toFixed(2)+" Hz";
+
+  clearTimeout(noteTimer);
+
+  noteTimer = setTimeout(()=>{
+
+    nodes[index].classList.remove("active");
+
+    lines[noteIndex].classList.remove("active");
+
+  },850);
+
+}
+
+let scalePlaying = false;
+
+let scaleTimer;
+
+let scaleIndex = 0;
+
+const scalePlay = $("#scalePlay");
+
+function stopScale(){
+
+  scalePlaying = false;
+
+  clearTimeout(scaleTimer);
+
+  stopVoices("scale");
+
+  scalePlay.setAttribute("aria-pressed","false");
+
+  scalePlay.querySelector("span").textContent =
+    "Play scale";
+
+  scalePlay.querySelector("use").setAttribute(
+    "href","#play-icon"
+  );
+
+  $("#scaleProgress").style.width = "0%";
+
+}
+
+function playScaleStep(){
+
+  if(!scalePlaying) return;
+
+  if(scaleIndex>=SEQUENCE.length){
+
+    stopScale();
+
+    return;
+
+  }
+
+  activateNote(scaleIndex);
+
+  const note = NOTES[SEQUENCE[scaleIndex]];
+
+  tone(note[3],1.2,.19,0,"scale");
+
+  $("#scaleProgress").style.width =
+    `${(scaleIndex+1)/SEQUENCE.length*100}%`;
+
+  scaleIndex++;
+
+  scaleTimer = setTimeout(playScaleStep,530);
+
+}
+
+scalePlay.addEventListener("click",async()=>{
+
+  if(scalePlaying){
+
+    stopScale();
+
+    return;
+
+  }
+
+  if(!await unlockAudio()) return;
+
+  pauseTanpura();
+
+  scalePlaying = true;
+
+  scaleIndex = 0;
+
+  scalePlay.setAttribute("aria-pressed","true");
+
+  scalePlay.querySelector("span").textContent =
+    "Stop";
+
+  scalePlay.querySelector("use").setAttribute(
+    "href","#pause-icon"
+  );
+
+  playScaleStep();
+
+});
+
+/* ==========================================================
+   PIANO
+========================================================== */
+
+const WHITE = [0,2,4,5,7,9,11];
+
+const NAMES = [
+  "C","C♯","D","D♯","E","F",
+  "F♯","G","G♯","A","A♯","B"
+];
+
+const SWARAS = {
+  0:"Sa",
+  2:"Re",
+  4:"Ga",
+  5:"Ma",
+  7:"Pa",
+  9:"Dha",
+  11:"Ni"
+};
+
+const CHORDS = [
+
+  ["C","C Major",0,[0,4,7]],
+
+  ["Dm","D Minor",2,[0,3,7]],
+
+  ["Em","E Minor",4,[0,3,7]],
+
+  ["F","F Major",5,[0,4,7]],
+
+  ["G","G Major",7,[0,4,7]],
+
+  ["Am","A Minor",9,[0,3,7]],
+
+  ["B°","B Diminished",11,[0,3,6]]
+
+];
+
+const pianoKeys = new Map();
+
+const frequency = note=>
+  261.625565*Math.pow(2,note/12);
+
+function pressKey(key){
+
+  key.classList.add("pressed");
+
+  clearTimeout(key.timer);
+
+  key.timer = setTimeout(()=>{
+
+    key.classList.remove("pressed");
+
+  },190);
+
+}
+
+function createKey(semitone,black=false){
+
+  const key = document.createElement("button");
+
+  key.type = "button";
+
+  key.className = black ? "black-key" : "white-key";
+
+  const name = NAMES[semitone%12];
+
+  const octave = 4+Math.floor(semitone/12);
+
+  key.setAttribute(
+    "aria-label",`Play ${name}${octave}`
+  );
+
+  if(!black){
+
+    key.innerHTML = `
+
+      <span class="key-label">
+
+        ${name}
+
+        <small>${SWARAS[semitone%12]}</small>
+
+      </span>
+
+    `;
+
+  }
+
+  key.addEventListener("click",async()=>{
+
+    if(!await unlockAudio()) return;
+
+    pauseTanpura();
+
+    stopScale();
+
+    pressKey(key);
+
+    tone(frequency(semitone),1.8,.21);
+
+  });
+
+  $("#keyboard").appendChild(key);
+
+  pianoKeys.set(semitone,key);
+
+  return key;
+
+}
+
+for(let i=0;i<14;i++){
+
+  createKey(
+    WHITE[i%7]+12*Math.floor(i/7)
+  );
+
+}
+
+const BLACK = [
+  [0,1],[1,3],[3,6],[4,8],[5,10]
+];
+
+for(let octave=0;octave<2;octave++){
+
+  BLACK.forEach(([whiteIndex,semitone])=>{
+
+    const key = createKey(
+      semitone+octave*12,true
+    );
+
+    key.style.left =
+      (whiteIndex+1+octave*7)/14*100+"%";
+
+  });
+
+}
+
+let selectedChord = 0;
+
+function selectChord(index){
+
+  selectedChord = index;
+
+  const [,name,root,intervals] = CHORDS[index];
+
+  const notes = intervals.map(n=>n+root);
+
+  pianoKeys.forEach((key,semitone)=>{
+
+    key.classList.toggle(
+      "chosen",
+      notes.includes(semitone)
+    );
+
+  });
+
+  $$("#chordTabs button").forEach((button,i)=>{
+
+    button.setAttribute(
+      "aria-pressed",String(i===index)
+    );
+
+  });
+
+  $("#chordName").textContent = name;
+
+  $("#chordNotes").textContent =
+    notes.map(n=>NAMES[n%12]).join(" · ");
+
+}
+
+async function playChord(){
+
+  if(!await unlockAudio()) return;
+
+  pauseTanpura();
+
+  stopScale();
+
+  stopVoices("chord");
+
+  const [,,root,intervals] = CHORDS[selectedChord];
+
+  intervals.forEach((interval,index)=>{
+
+    const note = root+interval;
+
+    tone(
+      frequency(note),
+      2.2,.14,index*.045,"chord"
+    );
+
+    setTimeout(()=>{
+
+      pressKey(pianoKeys.get(note));
+
+    },index*45);
+
+  });
+
+}
+
+CHORDS.forEach((chord,index)=>{
+
+  const button = document.createElement("button");
+
+  button.type = "button";
+
+  button.textContent = chord[0];
+
+  button.setAttribute("aria-label",chord[1]);
+
+  button.addEventListener("click",()=>{
+
+    selectChord(index);
+
+    playChord();
+
+  });
+
+  $("#chordTabs").appendChild(button);
+
+});
+
+$("#playChord").addEventListener("click",playChord);
+
+selectChord(0);
+
+/* ==========================================================
+   STEP ILLUSTRATIONS
+========================================================== */
+
+function wave(parent,x,y,count,gap,height){
+
+  for(let i=0;i<count;i++){
+
+    const value = height*(
+
+      .18+
+
+      .82*Math.abs(
+        Math.sin(i*.85)*Math.cos(i*.38)
+      )
+
+    );
+
+    svgElement("line",{
+
+      x1:x+i*gap,
+
+      x2:x+i*gap,
+
+      y1:y-value/2,
+
+      y2:y+value/2,
+
+      stroke:"#a67458",
+
+      "stroke-width":3,
+
+      "stroke-linecap":"round"
+
+    },parent);
+
+  }
+
+}
+
+wave($("#fileWave"),245,247,14,5,48);
+
+wave($("#analysisWave"),100,270,55,6.4,115);
+
+["analysisGrid","outputGrid"].forEach(id=>{
+
+  for(let i=0;i<5;i++){
+
+    svgElement("line",{
+
+      x1:90,
+
+      x2:470,
+
+      y1:200+i*29,
+
+      y2:200+i*29,
+
+      stroke:"#d9c3a9",
+
+      "stroke-dasharray":"3 5"
+
+    },document.getElementById(id));
+
+  }
+
+});
+
+[
+  [100,304],[158,266],[216,227],
+  [274,203],[332,239],[390,266],[444,304]
+].forEach(([x,y])=>{
+
+  svgElement("circle",{
+
+    cx:x,
+
+    cy:y,
+
+    r:6,
+
+    fill:"#734b34",
+
+    stroke:"#f4ede5",
+
+    "stroke-width":2
+
+  },$("#outputDots"));
+
+});
+
+const stepButtons = $$(".step");
+
+const stepArt = $$(".step-art");
+
+let activeStep = 0;
+
+let stepInterval;
+
+function showStep(index){
+
+  activeStep = index;
+
+  stepButtons.forEach((button,i)=>{
+
+    button.classList.toggle("active",i===index);
+
+    button.setAttribute(
+      "aria-pressed",String(i===index)
+    );
+
+  });
+
+  stepArt.forEach((art,i)=>{
+
+    art.classList.toggle("active",i===index);
+
+  });
+
+}
+
+stepButtons.forEach((button,index)=>{
+
+  button.addEventListener("click",()=>{
+
+    clearInterval(stepInterval);
+
+    showStep(index);
+
+  });
+
+});
+
+if("IntersectionObserver" in window){
+
+  const stepObserver =
+    new IntersectionObserver(entries=>{
+
+      entries.forEach(entry=>{
+
+        clearInterval(stepInterval);
+
+        if(
+          entry.isIntersecting &&
+          !reducedMotion.matches
+        ){
+
+          stepInterval = setInterval(()=>{
+
+            showStep((activeStep+1)%3);
+
+          },5500);
+
+        }
+
+      });
+
+    },{threshold:.25});
+
+  stepObserver.observe($(".how-grid"));
+
+}
+
+/* ==========================================================
+   FAQ ACCORDION
+========================================================== */
+
+const faqItems = $$(".faq");
+
+faqItems.forEach((item,index)=>{
+
+  const button = item.querySelector(".faq-button");
+
+  const answer = item.querySelector(".faq-answer");
+
+  answer.id = "faq-answer-"+index;
+
+  button.setAttribute("aria-controls",answer.id);
+
+  button.addEventListener("click",()=>{
+
+    const wasOpen = item.classList.contains("open");
+
+    faqItems.forEach(other=>{
+
+      other.classList.remove("open");
+
+      other.querySelector(".faq-button")
+        .setAttribute("aria-expanded","false");
+
+    });
+
+    if(!wasOpen){
+
+      item.classList.add("open");
+
+      button.setAttribute("aria-expanded","true");
+
+    }
+
+  });
+
+});
+
+/* ==========================================================
+   FOOTER
+========================================================== */
+
+$("#year").textContent = new Date().getFullYear();
+
+</script>
+
+</body>
+</html>

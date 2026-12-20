@@ -17,6 +17,7 @@ models/
 outputs/
 *.wav
 *.mp3
+!landingpage/sound.mp3
 *.flac
 *.m4a
 *.ogg
@@ -43,5 +44,3 @@ Thumbs.db
 .github/modernize/
 Audio samples/
 Screenshot*.png
-
-.github
