@@ -202,7 +202,7 @@ export function renderVisualizerFrame(
   const PLAYHEAD_POINT = isDark ? "#d9c3a9" : "#d9c3a9";
   const PLAYHEAD_POINT_SHADOW = isDark ? "rgba(217, 195, 169, 0.85)" : "rgba(115, 75, 52, 0.85)";
   const BAND_BADGE_BG = isDark ? "rgba(20, 16, 12, 0.88)" : "rgba(8, 13, 20, 0.88)";
-  const BAND_BADGE_TEXT = isDark ? "#d9c3a9" : "#dcfce7";
+  const BAND_BADGE_TEXT = isDark ? "#d9c3a9" : "#faf7f2";
   const BAND_BADGE_STROKE_ACTIVE = isDark ? "rgba(217, 195, 169, 0.8)" : "rgba(115, 75, 52, 0.8)";
   const BAND_BADGE_STROKE_IDLE = isDark ? "rgba(217, 195, 169, 0.75)" : "rgba(115, 75, 52, 0.75)";
 

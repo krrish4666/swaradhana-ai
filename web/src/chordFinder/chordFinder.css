@@ -103,11 +103,26 @@
 html,
 body,
 #root {
+  height: auto;
   min-height: 100%;
+  overflow: visible;
   background: var(--paper);
   color: var(--text-primary);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Override fixed 100vh viewport shell from styles.css so Chord Finder scrolls normally */
+.app-shell {
+  width: 100%;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+.app-shell > .top-bar {
+  position: sticky;
+  top: 0;
 }
 
 .cf-shell {
@@ -137,6 +152,12 @@ body,
   display: flex;
   align-items: center;
   gap: 14px;
+}
+
+/* Chord Finder navbar search keeps consistent sizing with Note Visualiser */
+.top-right .navbar-search {
+  min-width: 120px;
+  max-width: 240px;
 }
 
 .cf-brand-link {
@@ -183,6 +204,7 @@ body,
   grid-template-columns: 320px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  padding-bottom: 28px;
 }
 
 @media (max-width: 900px) {

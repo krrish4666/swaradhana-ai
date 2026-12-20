@@ -23,7 +23,7 @@ import {
 import { extractShapedNotes } from "./pitchShape";
 import type { Note, Song, SongStatus, SongSummary, TrackName } from "./types";
 import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card";
-import { UploadCloud, Sun, Moon } from "lucide-react";
+import { UploadCloud, Sun, Moon, Search } from "lucide-react";
 
 declare global {
   interface Window {
@@ -154,7 +154,6 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSongsMenuOpen, setIsSongsMenuOpen] = useState(false);
   const [isPlayerMenuOpen, setIsPlayerMenuOpen] = useState(false);
 
@@ -215,6 +214,8 @@ export function App() {
   const stripScrollerRef = useRef<HTMLDivElement | null>(null);
   const activeChipRef = useRef<HTMLButtonElement | null>(null);
   const songsMenuRef = useRef<HTMLDivElement | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const playerMenuRef = useRef<HTMLDivElement | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 1200, height: 500 });
 
@@ -248,11 +249,14 @@ export function App() {
     fetchSongsList();
   }, [fetchSongsList]);
 
-  // Close Processed Songs notification menu when clicking outside
+  // Close Processed Songs notification menu when clicking outside both the menu and search bar
   useEffect(() => {
     if (!isSongsMenuOpen) return;
     const handleOutsideClick = (e: MouseEvent) => {
-      if (songsMenuRef.current && !songsMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inSongsMenu = songsMenuRef.current?.contains(target) ?? false;
+      const inSearch = searchContainerRef.current?.contains(target) ?? false;
+      if (!inSongsMenu && !inSearch) {
         setIsSongsMenuOpen(false);
       }
     };
@@ -312,6 +316,7 @@ export function App() {
       setPixelsPerSecond(90);
       setAutoFollow(false);
       setIsSongsMenuOpen(false);
+      setSearchQuery("");
     } catch (err) {
       _setUiError(err instanceof Error ? err.message : "Failed to load song");
     }
@@ -1319,54 +1324,78 @@ export function App() {
         </div>
 
         <div className="top-right">
-          {/* Navbar Search Input (collapses to icon on small screens) */}
-          <div className="navbar-search">
-            <button
-              type="button"
-              className="navbar-search-toggle"
-              onClick={() => setIsSearchOpen((v) => !v)}
+          {/* Navbar Search Input - always visible */}
+          <div className="navbar-search" ref={searchContainerRef}>
+            <Search className="navbar-search-icon" size={15} aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              className="navbar-search-input"
+              placeholder="Search songs..."
+              value={searchQuery}
+              onFocus={() => setIsSongsMenuOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (!isSongsMenuOpen) setIsSongsMenuOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" || e.code === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.currentTarget.value) {
+                    setSearchQuery("");
+                  } else {
+                    setIsSongsMenuOpen(false);
+                    e.currentTarget.blur();
+                  }
+                } else if (e.key === "Enter") {
+                  const firstReady = filteredSongs.find((item) => item.status === "done");
+                  if (firstReady) {
+                    e.preventDefault();
+                    loadBackendSong(firstReady.id);
+                    searchInputRef.current?.blur();
+                  }
+                }
+              }}
               aria-label="Search songs"
-            >
-              <svg
-                className="navbar-search-icon"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+              aria-expanded={isSongsMenuOpen}
+              aria-controls="songs-popover-menu"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="navbar-search-clear"
+                onClick={() => {
+                  setSearchQuery("");
+                  setIsSongsMenuOpen(true);
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Clear search"
               >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </button>
-            {isSearchOpen && (
-              <div className="navbar-search-input-wrap">
-                <input
-                  type="text"
-                  className="navbar-search-input"
-                  placeholder="Search songs..."
-                  value={searchQuery}
-                  onFocus={() => setIsSongsMenuOpen(true)}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    if (!isSongsMenuOpen) setIsSongsMenuOpen(true);
-                  }}
-                  aria-label="Search songs"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    className="navbar-search-clear"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Clear search"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
+                ×
+              </button>
             )}
           </div>
+
+          {/* Theme Toggle (Day / Night) */}
+          <Tooltip
+            label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            placement="bottom"
+            align="right"
+          >
+            <button
+              type="button"
+              className="nav-icon-btn"
+              onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+              aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {theme === "dark" ? (
+                <Sun width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              ) : (
+                <Moon width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              )}
+            </button>
+          </Tooltip>
 
           {/* Processed Songs Notification Menu Button */}
           <div className="navbar-songs-anchor" ref={songsMenuRef}>
@@ -1401,6 +1430,7 @@ export function App() {
 
             {isSongsMenuOpen && (
               <div
+                id="songs-popover-menu"
                 className="songs-popover-menu"
                 role="dialog"
                 aria-label="Processed songs list"
@@ -1457,27 +1487,7 @@ export function App() {
             )}
           </div>
 
-          {/* Theme Toggle (Day / Night) */}
-          <Tooltip
-            label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            placement="bottom"
-            align="right"
-          >
-            <button
-              type="button"
-              className="nav-icon-btn"
-              onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
-              aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            >
-              {theme === "dark" ? (
-                <Sun width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              ) : (
-                <Moon width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              )}
-            </button>
-          </Tooltip>
-
-          {/* Green Upload Button */}
+          {/* Upload Button */}
           <Tooltip
             label={activeJobId ? `Processing (${jobStatus?.progress ?? 0}%)...` : "Upload Music"}
             placement="bottom"
@@ -1506,7 +1516,9 @@ export function App() {
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
               </svg>
-              <span>{activeJobId ? `${jobStatus?.progress ?? 0}%` : "Upload"}</span>
+              <span className="nav-upload-text">
+                {activeJobId ? `${jobStatus?.progress ?? 0}%` : "Upload"}
+              </span>
             </button>
           </Tooltip>
         </div>
@@ -1608,7 +1620,7 @@ export function App() {
               </Tooltip>
               <Tooltip
                 label="Jump graph to playhead (F) · C for strip"
-                placement="bottom"
+                placement="top"
                 align="right"
               >
                 <button
@@ -2022,7 +2034,7 @@ export function App() {
         {/* Center Section - Transport (Unloop, Prev, Play/Pause, Next, Loop) & Scrubber Line */}
         <div className="player-center">
           <div className="transport-row">
-            <Tooltip label="Unloop / Resume Continuous Flow (Esc)" placement="bottom" align="left">
+            <Tooltip label="Unloop / Resume Continuous Flow (Esc)" placement="top" align="left">
               <button
                 type="button"
                 className={`transport-btn unloop-btn ${loopNoteId || loopRegion ? "active" : ""}`}
@@ -2038,7 +2050,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label="Previous Phrase (←)" placement="bottom">
+            <Tooltip label="Previous Phrase (←)" placement="top">
               <button
                 type="button"
                 className="transport-btn prev-btn"
@@ -2053,7 +2065,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label={isPlaying ? "Pause (Space)" : "Play (Space)"} placement="bottom">
+            <Tooltip label={isPlaying ? "Pause (Space)" : "Play (Space)"} placement="top">
               <button
                 type="button"
                 className={`transport-btn play-pause-btn ${isPlaying ? "playing" : ""}`}
@@ -2074,7 +2086,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label="Next Phrase (→)" placement="bottom">
+            <Tooltip label="Next Phrase (→)" placement="top">
               <button
                 type="button"
                 className="transport-btn next-btn"
@@ -2089,7 +2101,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label="Loop Current Phrase" placement="bottom">
+            <Tooltip label="Loop Current Phrase" placement="top">
               <button
                 type="button"
                 className={`transport-btn loop-btn ${loopNoteId ? "active" : ""}`}
@@ -2159,7 +2171,7 @@ export function App() {
                 <Tooltip
                   key={tr}
                   label={tr === "original" ? "Original Mix" : tr === "vocals" ? "Vocals Stem" : "Instrumental Stem"}
-                  placement="bottom"
+                  placement="top"
                 >
                   <button
                     type="button"
@@ -2174,7 +2186,7 @@ export function App() {
               ))}
             </div>
 
-            <Tooltip label="Playback Speed" placement="bottom">
+            <Tooltip label="Playback Speed" placement="top">
               <select
                 className="speed-select"
                 aria-label="Playback speed"
@@ -2190,7 +2202,7 @@ export function App() {
               </select>
             </Tooltip>
 
-            <Tooltip label="Tonic / Sa Key" placement="bottom" align="right">
+            <Tooltip label="Tonic / Sa Key" placement="top" align="right">
               <div className="sa-control">
                 <span className="sa-label">Sa</span>
                 <select
@@ -2210,14 +2222,14 @@ export function App() {
               </div>
             </Tooltip>
 
-            <Tooltip label="Live pitch readout" placement="bottom" align="right">
+            <Tooltip label="Live pitch readout" placement="top" align="right">
               <span className="pitch-readout">{livePitchText}</span>
             </Tooltip>
           </div>
 
           {/* Small-Screen Hamburger Trigger + Popover */}
           <div className="mobile-player-menu-anchor" ref={playerMenuRef}>
-            <Tooltip label="Audio & Pitch Controls" placement="bottom" align="right">
+            <Tooltip label="Audio & Pitch Controls" placement="top" align="right">
               <button
                 type="button"
                 className={`player-hamburger-btn ${isPlayerMenuOpen ? "active" : ""}`}

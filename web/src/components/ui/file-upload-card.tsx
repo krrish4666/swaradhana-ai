@@ -287,7 +287,7 @@ export const FileUploadCard = React.forwardRef<HTMLDivElement, FileUploadCardPro
                           <span
                             className={cn(
                               "font-medium",
-                              item.status === "completed" && "text-emerald-700",
+                              item.status === "completed" && "text-[#734b34]",
                               item.status === "uploading" && "text-[#354f52]",
                               item.status === "error" && "text-red-700"
                             )}
@@ -307,7 +307,7 @@ export const FileUploadCard = React.forwardRef<HTMLDivElement, FileUploadCardPro
 
                     <div className="flex shrink-0 items-center gap-1.5">
                       {item.status === "completed" && (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                        <CheckCircle2 className="h-4 w-4 text-[#734b34]" />
                       )}
                       <Button
                         type="button"
