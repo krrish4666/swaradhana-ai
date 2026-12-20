@@ -1502,9 +1502,7 @@
 
 .tooltip-wrapper .tooltip {
   position: absolute;
-  bottom: calc(100% + 8px);
   left: 50%;
-  transform: translateX(-50%) translateY(4px);
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   background: var(--deep);
@@ -1519,11 +1517,23 @@
   z-index: 999999;
 }
 
+/* Tooltip above (default) */
+.tooltip-wrapper .tooltip {
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%) translateY(4px);
+}
+
+/* Tooltip below */
+.tooltip-wrapper.tooltip-bottom .tooltip {
+  top: calc(100% + 8px);
+  bottom: auto;
+  transform: translateX(-50%) translateY(-4px);
+}
+
 .tooltip-wrapper:hover .tooltip,
 .tooltip-wrapper:focus-within .tooltip {
   opacity: 1;
   visibility: visible;
-  transform: translateX(-50%) translateY(0);
 }
 
 /* Forms & Buttons */

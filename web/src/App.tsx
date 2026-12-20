@@ -2022,7 +2022,7 @@ export function App() {
         {/* Center Section - Transport (Unloop, Prev, Play/Pause, Next, Loop) & Scrubber Line */}
         <div className="player-center">
           <div className="transport-row">
-            <Tooltip label="Unloop / Resume Continuous Flow (Esc)" placement="top" align="left">
+            <Tooltip label="Unloop / Resume Continuous Flow (Esc)" placement="bottom" align="left">
               <button
                 type="button"
                 className={`transport-btn unloop-btn ${loopNoteId || loopRegion ? "active" : ""}`}
@@ -2038,7 +2038,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label="Previous Phrase (←)" placement="top">
+            <Tooltip label="Previous Phrase (←)" placement="bottom">
               <button
                 type="button"
                 className="transport-btn prev-btn"
@@ -2053,7 +2053,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label={isPlaying ? "Pause (Space)" : "Play (Space)"} placement="top">
+            <Tooltip label={isPlaying ? "Pause (Space)" : "Play (Space)"} placement="bottom">
               <button
                 type="button"
                 className={`transport-btn play-pause-btn ${isPlaying ? "playing" : ""}`}
@@ -2074,7 +2074,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label="Next Phrase (→)" placement="top">
+            <Tooltip label="Next Phrase (→)" placement="bottom">
               <button
                 type="button"
                 className="transport-btn next-btn"
@@ -2089,7 +2089,7 @@ export function App() {
               </button>
             </Tooltip>
 
-            <Tooltip label="Loop Current Phrase" placement="top">
+            <Tooltip label="Loop Current Phrase" placement="bottom">
               <button
                 type="button"
                 className={`transport-btn loop-btn ${loopNoteId ? "active" : ""}`}
@@ -2159,7 +2159,7 @@ export function App() {
                 <Tooltip
                   key={tr}
                   label={tr === "original" ? "Original Mix" : tr === "vocals" ? "Vocals Stem" : "Instrumental Stem"}
-                  placement="top"
+                  placement="bottom"
                 >
                   <button
                     type="button"
@@ -2174,7 +2174,7 @@ export function App() {
               ))}
             </div>
 
-            <Tooltip label="Playback Speed" placement="top">
+            <Tooltip label="Playback Speed" placement="bottom">
               <select
                 className="speed-select"
                 aria-label="Playback speed"
@@ -2190,7 +2190,7 @@ export function App() {
               </select>
             </Tooltip>
 
-            <Tooltip label="Tonic / Sa Key" placement="top" align="right">
+            <Tooltip label="Tonic / Sa Key" placement="bottom" align="right">
               <div className="sa-control">
                 <span className="sa-label">Sa</span>
                 <select
@@ -2210,14 +2210,14 @@ export function App() {
               </div>
             </Tooltip>
 
-            <Tooltip label="Live pitch readout" placement="top" align="right">
+            <Tooltip label="Live pitch readout" placement="bottom" align="right">
               <span className="pitch-readout">{livePitchText}</span>
             </Tooltip>
           </div>
 
           {/* Small-Screen Hamburger Trigger + Popover */}
           <div className="mobile-player-menu-anchor" ref={playerMenuRef}>
-            <Tooltip label="Audio & Pitch Controls" placement="top" align="right">
+            <Tooltip label="Audio & Pitch Controls" placement="bottom" align="right">
               <button
                 type="button"
                 className={`player-hamburger-btn ${isPlayerMenuOpen ? "active" : ""}`}

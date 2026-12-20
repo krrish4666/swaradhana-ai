@@ -60,6 +60,9 @@ export function ChordFinderPage() {
     return "light";
   });
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("swaradhana-theme", theme);
@@ -254,6 +257,51 @@ export function ChordFinderPage() {
         </div>
 
         <div className="top-right">
+          {/* Navbar Search Input (collapses to icon on small screens) */}
+          <div className="navbar-search">
+            <button
+              type="button"
+              className="navbar-search-toggle"
+              onClick={() => setIsSearchOpen((v) => !v)}
+              aria-label="Search songs"
+            >
+              <svg
+                className="navbar-search-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+            {isSearchOpen && (
+              <div className="navbar-search-input-wrap">
+                <input
+                  type="text"
+                  className="navbar-search-input"
+                  placeholder="Search songs..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Search songs"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="navbar-search-clear"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Theme Toggle (Day / Night) */}
           <button
             type="button"
