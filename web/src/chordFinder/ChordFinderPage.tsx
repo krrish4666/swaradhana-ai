@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Sun, Moon, Search } from "lucide-react";
 import { ChordDiagramModal } from "./ChordDiagramModal";
 import { ChordTimeline } from "./ChordTimeline";
 import { NowPlayingPanel } from "./NowPlayingPanel";
@@ -50,6 +51,22 @@ export function ChordFinderPage() {
   const [nppInstrument, setNppInstrument] = useState<"guitar" | "keyboard">(
     () => (localStorage.getItem("swaram-npp-instrument") === "keyboard" ? "keyboard" : "guitar"),
   );
+
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem("swaradhana-theme");
+      return stored === "dark" ? "dark" : "light";
+    }
+    return "light";
+  });
+
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("swaradhana-theme", theme);
+  }, [theme]);
+
   const [modalChord, setModalChord] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -214,24 +231,96 @@ export function ChordFinderPage() {
     return out;
   }, [analysis, beginnerMode, capoPosition, transpose]);
 
+  const filteredHistory = useMemo(() => {
+    if (!searchQuery.trim()) return history;
+    const q = searchQuery.toLowerCase();
+    return history.filter((item) => item.title.toLowerCase().includes(q));
+  }, [history, searchQuery]);
+
   return (
-    <div className="cf-shell">
-      <header className="cf-topbar">
-        <div className="cf-top-left">
-          <a href="/" className="cf-brand-link">
-            <span className="cf-brand">Swaradhana AI</span>
+    <div className="app-shell">
+      {/* Top Navbar */}
+      <header className="top-bar" role="banner">
+        <div className="top-left">
+          <a href="/" className="brand-link">
+            <span className="brand-title">Swaradhana AI</span>
           </a>
-          <nav className="cf-nav" aria-label="Services">
-            <a href="/" className="cf-nav-link">
+        </div>
+
+        <div className="top-center">
+          <nav className="top-nav" aria-label="Services">
+            <a href="/" className="top-nav-link">
               Home
             </a>
-            <a href="/note-visualiser.html" className="cf-nav-link">
+            <a href="/note-visualiser.html" className="top-nav-link">
               Note Visualiser
             </a>
-            <a href="/chord-finder.html" className="cf-nav-link active">
+            <a href="/chord-finder.html" className="top-nav-link active">
               Chord Finder
             </a>
           </nav>
+        </div>
+
+        <div className="top-right">
+          {/* Navbar Search Input - always visible */}
+          <div className="navbar-search">
+            <Search className="navbar-search-icon" size={15} aria-hidden="true" />
+            <input
+              type="text"
+              className="navbar-search-input"
+              placeholder="Search songs..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" || e.code === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (e.currentTarget.value) {
+                    setSearchQuery("");
+                  } else {
+                    e.currentTarget.blur();
+                  }
+                } else if (e.key === "Enter" && filteredHistory.length > 0) {
+                  e.preventDefault();
+                  loadAnalysis(filteredHistory[0].id);
+                  e.currentTarget.blur();
+                }
+              }}
+              aria-label="Search songs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="navbar-search-clear"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          {/* Theme Toggle (Day / Night) */}
+          <div
+            className="tooltip-wrapper tooltip-bottom tooltip-align-right"
+            aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          >
+            <button
+              type="button"
+              className="nav-icon-btn"
+              onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+              aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {theme === "dark" ? (
+                <Sun width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              ) : (
+                <Moon width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              )}
+            </button>
+            <div className="tooltip" role="tooltip">
+              {theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            </div>
+          </div>
         </div>
       </header>
 
@@ -319,9 +408,11 @@ export function ChordFinderPage() {
             <h2 className="cf-title">Analyzed Songs</h2>
             {history.length === 0 ? (
               <p className="cf-subtitle">No chord analyses saved yet.</p>
+            ) : filteredHistory.length === 0 ? (
+              <p className="cf-subtitle">No songs matching &ldquo;{searchQuery}&rdquo;.</p>
             ) : (
               <div className="cf-history-list">
-                {history.map((item) => (
+                {filteredHistory.map((item) => (
                   <button
                     key={item.id}
                     type="button"

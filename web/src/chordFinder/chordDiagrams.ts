@@ -233,8 +233,8 @@ export function resolveChordDiagram(chordName: string): ChordDiagramData | null 
 }
 
 const DIAGRAM_COLORS = {
-  primary: "var(--accent-green, #1db954)",
-  accent: "var(--accent-coral, #fb7185)",
+  primary: "var(--accent-green, #734b34)",
+  accent: "var(--accent-coral, #a67458)",
   naturalKey: "var(--bg-hover, #242424)",
   accidentalKey: "var(--bg-black, #000000)",
   accidentalBorder: "var(--text-muted, #727272)",

@@ -1,17 +1,93 @@
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap");
+
 :root {
-  --bg-black: #000000;
-  --bg-elevated: #121212;
-  --bg-card: #181818;
-  --bg-hover: #242424;
-  --bg-active: #2a2a2a;
-  --text-primary: #ffffff;
-  --text-secondary: #b3b3b3;
-  --text-muted: #727272;
-  --accent-green: #1db954;
-  --accent-green-hover: #1ed760;
-  --accent-coral: #fb7185;
-  --accent-blue: #38bdf8;
-  --border-subtle: #282828;
+  --mist: #fffff0;
+  --sand: #d9c3a9;
+  --clay: #bf9b7a;
+  --copper: #a67458;
+  --walnut: #734b34;
+
+  --paper: color-mix(in srgb, var(--mist) 50%, white);
+  --cream: color-mix(in srgb, var(--sand) 38%, white);
+  --deep: color-mix(in srgb, var(--walnut) 70%, black);
+  --text: color-mix(in srgb, var(--walnut) 80%, black);
+  --muted: color-mix(in srgb, var(--walnut) 82%, var(--mist));
+
+  --line: rgba(115, 75, 52, 0.19);
+
+  --serif: "Times New Roman", Times, serif;
+  --sans: "Poppins", sans-serif;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shadow:
+    0 3px 8px rgba(84, 52, 29, 0.05),
+    0 20px 45px rgba(84, 52, 29, 0.09),
+    0 45px 95px rgba(84, 52, 29, 0.08);
+
+  --bg-black: var(--paper);
+  --bg-elevated: var(--cream);
+  --bg-card: var(--mist);
+  --bg-hover: var(--sand);
+  --bg-active: var(--clay);
+  --text-primary: var(--deep);
+  --text-secondary: var(--text);
+  --text-muted: var(--muted);
+  --accent-green: var(--walnut);
+  --accent-green-hover: var(--deep);
+  --accent-gold: var(--copper);
+  --accent-gold-hover: var(--clay);
+  --accent-coral: var(--copper);
+  --accent-blue: var(--walnut);
+  --nav-active-bg: color-mix(in srgb, var(--walnut) 14%, transparent);
+  --border-subtle: var(--line);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+}
+
+[data-theme="dark"] {
+  --mist: #14100c;
+  --sand: #3d2b20;
+  --clay: #5d4130;
+  --copper: #8c624c;
+  --walnut: #734b34;
+
+  --paper: color-mix(in srgb, var(--mist) 55%, #050402);
+  --cream: color-mix(in srgb, var(--sand) 40%, #0a0705);
+  --deep: color-mix(in srgb, var(--walnut) 55%, #e8dccf);
+  --text: color-mix(in srgb, var(--walnut) 65%, #e8dccf);
+  --muted: color-mix(in srgb, var(--walnut) 70%, #a89080);
+
+  --line: rgba(115, 75, 52, 0.35);
+
+  --serif: "Times New Roman", Times, serif;
+  --sans: "Poppins", sans-serif;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shadow:
+    0 3px 8px rgba(0, 0, 0, 0.25),
+    0 20px 45px rgba(0, 0, 0, 0.3),
+    0 45px 95px rgba(0, 0, 0, 0.25);
+
+  --bg-black: var(--paper);
+  --bg-elevated: var(--cream);
+  --bg-card: var(--mist);
+  --bg-hover: var(--sand);
+  --bg-active: var(--clay);
+  --text-primary: var(--deep);
+  --text-secondary: var(--text);
+  --text-muted: var(--muted);
+  --accent-green: var(--copper);
+  --accent-green-hover: var(--deep);
+  --accent-gold: var(--copper);
+  --accent-gold-hover: var(--clay);
+  --accent-coral: var(--copper);
+  --accent-blue: var(--copper);
+  --nav-active-bg: color-mix(in srgb, var(--copper) 18%, transparent);
+  --border-subtle: var(--line);
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -27,11 +103,26 @@
 html,
 body,
 #root {
+  height: auto;
   min-height: 100%;
-  background: var(--bg-black);
+  overflow: visible;
+  background: var(--paper);
   color: var(--text-primary);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Override fixed 100vh viewport shell from styles.css so Chord Finder scrolls normally */
+.app-shell {
+  width: 100%;
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+.app-shell > .top-bar {
+  position: sticky;
+  top: 0;
 }
 
 .cf-shell {
@@ -42,6 +133,7 @@ body,
   padding: 8px 12px 28px;
   max-width: 1280px;
   margin: 0 auto;
+  background: var(--paper);
 }
 
 .cf-topbar {
@@ -53,12 +145,19 @@ body,
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
 }
 
 .cf-top-left {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+
+/* Chord Finder navbar search keeps consistent sizing with Note Visualiser */
+.top-right .navbar-search {
+  min-width: 120px;
+  max-width: 240px;
 }
 
 .cf-brand-link {
@@ -96,7 +195,7 @@ body,
 }
 
 .cf-nav-link.active {
-  background: rgba(29, 185, 84, 0.16);
+  background: var(--nav-active-bg);
   color: var(--accent-green);
 }
 
@@ -105,6 +204,7 @@ body,
   grid-template-columns: 320px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
+  padding-bottom: 28px;
 }
 
 @media (max-width: 900px) {
@@ -118,6 +218,7 @@ body,
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 16px;
+  box-shadow: var(--shadow);
 }
 
 .cf-sidebar {
@@ -182,7 +283,7 @@ body,
 .cf-input {
   width: 100%;
   height: 36px;
-  background: var(--bg-black);
+  background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 0 10px;
@@ -193,6 +294,7 @@ body,
 .cf-input:focus {
   outline: none;
   border-color: var(--accent-green);
+  background: var(--bg-card);
 }
 
 .cf-btn {
@@ -217,7 +319,7 @@ body,
 
 .cf-btn-primary {
   background: var(--accent-green);
-  color: #000000;
+  color: var(--mist);
   width: 100%;
   margin-top: 12px;
 }
@@ -240,8 +342,8 @@ body,
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: rgba(251, 113, 133, 0.14);
-  border: 1px solid rgba(251, 113, 133, 0.35);
+  background: rgba(166, 116, 88, 0.14);
+  border: 1px solid rgba(166, 116, 88, 0.35);
   color: var(--accent-coral);
   font-size: 12px;
 }
@@ -275,7 +377,7 @@ body,
 
 .cf-history-item.active {
   border-color: var(--accent-green);
-  background: rgba(29, 185, 84, 0.12);
+  background: rgba(115, 75, 52, 0.12);
 }
 
 .cf-history-name {
@@ -335,8 +437,8 @@ body,
 
 .cf-pill-accent {
   color: var(--accent-green);
-  border-color: rgba(29, 185, 84, 0.4);
-  background: rgba(29, 185, 84, 0.1);
+  border-color: rgba(115, 75, 52, 0.4);
+  background: rgba(115, 75, 52, 0.1);
 }
 
 .cf-toolbar {
@@ -352,7 +454,7 @@ body,
 
 .cf-segmented {
   display: inline-flex;
-  background: var(--bg-black);
+  background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-full);
   padding: 2px;
@@ -371,7 +473,7 @@ body,
 
 .cf-seg-btn.active {
   background: var(--accent-green);
-  color: #000000;
+  color: var(--mist);
 }
 
 .cf-transpose {
@@ -409,7 +511,7 @@ body,
   border-radius: 50%;
   border: none;
   background: var(--accent-green);
-  color: #000000;
+  color: var(--mist);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -437,7 +539,6 @@ body,
   text-align: right;
 }
 
-/* Now Playing Panel */
 .cf-npp-header {
   display: flex;
   flex-wrap: wrap;
@@ -481,8 +582,8 @@ body,
 }
 
 .cf-npp-card.current {
-  border-color: rgba(29, 185, 84, 0.55);
-  background: rgba(29, 185, 84, 0.06);
+  border-color: rgba(115, 75, 52, 0.55);
+  background: rgba(115, 75, 52, 0.06);
 }
 
 .cf-npp-label {
@@ -517,7 +618,7 @@ body,
   right: 0;
   bottom: 0;
   height: 3px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--border-subtle);
 }
 
 .cf-trace-fill {
@@ -528,7 +629,6 @@ body,
   transform: scaleX(0);
 }
 
-/* Timeline */
 .cf-timeline {
   display: flex;
   gap: 8px;
@@ -561,7 +661,7 @@ body,
 
 .cf-chord-block.active {
   border-color: var(--accent-green);
-  background: rgba(29, 185, 84, 0.16);
+  background: rgba(115, 75, 52, 0.16);
   opacity: 1;
 }
 
@@ -585,7 +685,6 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-/* Chords Used */
 .cf-chords-used {
   display: flex;
   flex-wrap: wrap;
@@ -608,11 +707,10 @@ body,
   color: var(--accent-green);
 }
 
-/* Modal */
 .cf-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(84, 52, 29, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -627,6 +725,7 @@ body,
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 16px;
+  box-shadow: var(--shadow);
 }
 
 .cf-modal-head {
