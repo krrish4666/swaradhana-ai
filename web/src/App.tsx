@@ -22,6 +22,8 @@ import {
 } from "./music";
 import { extractShapedNotes } from "./pitchShape";
 import type { Note, Song, SongStatus, SongSummary, TrackName } from "./types";
+import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card";
+import { UploadCloud, Sun, Moon } from "lucide-react";
 
 declare global {
   interface Window {
@@ -155,14 +157,31 @@ export function App() {
   const [isSongsMenuOpen, setIsSongsMenuOpen] = useState(false);
   const [isPlayerMenuOpen, setIsPlayerMenuOpen] = useState(false);
 
+  // Theme state (light / dark) persisted across routes & reloads
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem("swaradhana-theme");
+      return stored === "dark" ? "dark" : "light";
+    }
+    return "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("swaradhana-theme", theme);
+  }, [theme]);
+
   // Backend state
   const [songsList, setSongsList] = useState<SongSummary[]>([]);
-  const [backendAvailable, setBackendAvailable] = useState(true);
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadTitle, setUploadTitle] = useState("");
+  const [_backendAvailable, _setBackendAvailable] = useState(true);
+  const [_uploadFile, _setUploadFile] = useState<File | null>(null);
+  const [_uploadTitle, _setUploadTitle] = useState("");
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<SongStatus | null>(null);
-  const [uiError, setUiError] = useState<string | null>(null);
+  const [_uiError, _setUiError] = useState<string | null>(null);
+
+  // File upload state for new component
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
 
   // Active song & player state
   const [song, setSong] = useState<Song | null>(null);
@@ -218,9 +237,9 @@ export function App() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setSongsList(data.songs ?? []);
-      setBackendAvailable(true);
+      _setBackendAvailable(true);
     } catch {
-      setBackendAvailable(false);
+      _setBackendAvailable(false);
     }
   }, []);
 
@@ -274,7 +293,7 @@ export function App() {
   }, [song]);
 
   const loadBackendSong = useCallback(async (songId: string) => {
-    setUiError(null);
+    _setUiError(null);
     try {
       const res = await fetch(`/api/songs/${encodeURIComponent(songId)}`);
       if (!res.ok) throw new Error(`Failed to load song (${res.status})`);
@@ -293,7 +312,7 @@ export function App() {
       setAutoFollow(false);
       setIsSongsMenuOpen(false);
     } catch (err) {
-      setUiError(err instanceof Error ? err.message : "Failed to load song");
+      _setUiError(err instanceof Error ? err.message : "Failed to load song");
     }
   }, []);
 
@@ -318,7 +337,7 @@ export function App() {
         } else if (st.status === "error") {
           window.clearInterval(timer);
           setActiveJobId(null);
-          setUiError(st.error || "Processing failed");
+          _setUiError(st.error || "Processing failed");
         }
       } catch {
         // Ignore transient proxy errors while polling
@@ -331,35 +350,63 @@ export function App() {
     };
   }, [activeJobId, fetchSongsList, loadBackendSong]);
 
-  const handleUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadFile) {
-      setUiError("Please choose an MP3 or WAV audio file.");
-      return;
-    }
-    setUiError(null);
-    setIsUploading(true);
-    const form = new FormData();
-    form.append("audio", uploadFile);
-    if (uploadTitle.trim()) form.append("title", uploadTitle.trim());
-
-    try {
-      const res = await fetch("/api/songs", { method: "POST", body: form });
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({}));
-        throw new Error(errBody.detail || `Upload failed (${res.status})`);
+  // Handlers for FileUploadCard component
+  const handleFilesChange = useCallback((files: File[]) => {
+    const newUploadedFiles: UploadedFile[] = files.map((file) => ({
+      id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      file,
+      progress: 0,
+      status: "uploading" as const,
+    }));
+    setUploadedFiles((prev) => [...prev, ...newUploadedFiles]);
+    
+    // Auto-upload the first file if no job is active
+    if (!activeJobId && !isUploading && files.length > 0) {
+      const firstFile = files[0];
+      _setUploadFile(firstFile);
+      _setUploadTitle(firstFile.name.replace(/\.[^/.]+$/, ""));
+      // Trigger upload
+      const form = new FormData();
+      form.append("audio", firstFile);
+      if (firstFile.name.replace(/\.[^/.]+$/, "").trim()) {
+        form.append("title", firstFile.name.replace(/\.[^/.]+$/, "").trim());
       }
-      const { id } = await res.json();
-      setActiveJobId(id);
-      setJobStatus({ id, status: "queued", stage: "queued", progress: 0, error: null });
-      setUploadFile(null);
-      setUploadTitle("");
-    } catch (err) {
-      setUiError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setIsUploading(false);
+      
+      setIsUploading(true);
+      fetch("/api/songs", { method: "POST", body: form })
+        .then(async (res) => {
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.detail || `Upload failed (${res.status})`);
+          }
+          const { id } = await res.json();
+          setActiveJobId(id);
+          setJobStatus({ id, status: "queued", stage: "queued", progress: 0, error: null });
+          // Update the file status
+          setUploadedFiles((prev) => prev.map((f) => 
+            f.id === newUploadedFiles[0].id ? { ...f, status: "completed" as const, progress: 100 } : f
+          ));
+        })
+        .catch((err) => {
+          _setUiError(err instanceof Error ? err.message : "Upload failed");
+          setUploadedFiles((prev) => prev.map((f) => 
+            f.id === newUploadedFiles[0].id ? { ...f, status: "error" as const } : f
+          ));
+        })
+        .finally(() => {
+          setIsUploading(false);
+        });
     }
-  };
+  }, [activeJobId, isUploading]);
+
+  const handleFileRemove = useCallback((id: string) => {
+    setUploadedFiles((prev) => prev.filter((f) => f.id !== id));
+  }, []);
+
+  const handleCloseUploadModal = useCallback(() => {
+    setIsUploadModalOpen(false);
+    setUploadedFiles([]);
+  }, []);
 
   const audioSrc = useMemo(() => {
     if (!song) return "";
@@ -656,12 +703,13 @@ export function App() {
         scrollTop: curScrollTop,
         panTime: curScrollLeft / pixelsPerSecond,
         panPitch: curScrollTop / ROW_HEIGHT,
+        theme,
       } as Parameters<typeof renderVisualizerFrame>[1];
 
       const telemetry = renderVisualizerFrame(ctx, frameArgs);
 
       // Clear top header strip completely so no blue bar or cut-off text appears inside the canvas
-      ctx.fillStyle = "#000000";
+      ctx.fillStyle = theme === "dark" ? "#14100c" : "#faf7f2";
       ctx.fillRect(0, 0, logicalW, Math.max(0, AXIS_TOP_PAD - 6));
 
       hitBoxesRef.current = telemetry.noteHitBoxes;
@@ -696,6 +744,7 @@ export function App() {
       loopRegion,
       dragSelection,
       pixelsPerSecond,
+      theme,
     ]
   );
 
@@ -768,7 +817,7 @@ export function App() {
         await audio.play();
         setIsPlaying(true);
       } catch (err) {
-        setUiError(err instanceof Error ? err.message : "Audio playback failed");
+        _setUiError(err instanceof Error ? err.message : "Audio playback failed");
       }
     } else {
       audio.pause();
@@ -1393,6 +1442,26 @@ export function App() {
             )}
           </div>
 
+          {/* Theme Toggle (Day / Night) */}
+          <Tooltip
+            label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            placement="bottom"
+            align="right"
+          >
+            <button
+              type="button"
+              className="nav-icon-btn"
+              onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+              aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {theme === "dark" ? (
+                <Sun width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              ) : (
+                <Moon width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              )}
+            </button>
+          </Tooltip>
+
           {/* Green Upload Button */}
           <Tooltip
             label={activeJobId ? `Processing (${jobStatus?.progress ?? 0}%)...` : "Upload Music"}
@@ -1403,7 +1472,7 @@ export function App() {
               type="button"
               className={`nav-upload-btn ${activeJobId ? "is-processing" : ""}`}
               onClick={() => {
-                setUiError(null);
+                _setUiError(null);
                 setIsUploadModalOpen(true);
               }}
               aria-label="Upload Music"
@@ -1715,23 +1784,66 @@ export function App() {
                   Choose a processed song from the music menu in the top bar or click{" "}
                   <strong>Upload</strong> to analyze new audio.
                 </p>
-                <div style={{ display: "flex", gap: 10 }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsUploadModalOpen(true)}
+                    aria-label="Upload a Song"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "10px 22px",
+                      borderRadius: 8,
+                      border: "none",
+                      background: "#734b34",
+                      color: "#faf4e5",
+                      fontSize: 14,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                      transition: "background 180ms ease, transform 120ms ease, box-shadow 180ms ease",
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.06)",
+                    }}
+                    onMouseEnter={(e) => {
+                      (e.currentTarget as HTMLButtonElement).style.background = "#5a3a27";
+                      (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)";
+                      (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 10px rgba(0,0,0,0.1)";
+                    }}
+                    onMouseLeave={(e) => {
+                      (e.currentTarget as HTMLButtonElement).style.background = "#734b34";
+                      (e.currentTarget as HTMLButtonElement).style.transform = "translateY(0)";
+                      (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 2px 6px rgba(0,0,0,0.06)";
+                    }}
+                  >
+                    <UploadCloud size={16} strokeWidth={2} />
+                    Upload a Song
+                  </button>
                   {songsList.length > 0 && (
                     <button
                       type="button"
-                      className="btn"
                       onClick={() => setIsSongsMenuOpen(true)}
+                      aria-label="Browse Processed Songs"
+                      style={{
+                        background: "none",
+                        border: "none",
+                        padding: 0,
+                        fontSize: 14,
+                        color: "#734b34",
+                        cursor: "pointer",
+                        textDecoration: "none",
+                        transition: "color 180ms ease, text-decoration 180ms ease",
+                      }}
+                      onMouseEnter={(e) => {
+                        (e.currentTarget as HTMLButtonElement).style.textDecoration = "underline";
+                      }}
+                      onMouseLeave={(e) => {
+                        (e.currentTarget as HTMLButtonElement).style.textDecoration = "none";
+                      }}
                     >
                       Browse Processed Songs ({songsList.length})
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="btn green"
-                    onClick={() => setIsUploadModalOpen(true)}
-                  >
-                    Upload New Song
-                  </button>
                 </div>
               </div>
             )}
@@ -2204,83 +2316,12 @@ export function App() {
             aria-modal="true"
             aria-labelledby="upload-modal-title"
           >
-            <div className="upload-modal-header">
-              <h2 id="upload-modal-title" className="upload-modal-title">
-                Upload Music
-              </h2>
-              <button
-                type="button"
-                className="modal-close-btn"
-                onClick={() => setIsUploadModalOpen(false)}
-                aria-label="Close modal"
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={handleUpload} className="upload-modal-body">
-              <div className="form-group">
-                <label htmlFor="audio-upload">Audio File (MP3 or WAV)</label>
-                <input
-                  id="audio-upload"
-                  type="file"
-                  accept=".mp3,.wav,audio/*"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                  required
-                  className="form-input"
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="song-title">Title (optional)</label>
-                <input
-                  id="song-title"
-                  type="text"
-                  placeholder="Enter song title..."
-                  value={uploadTitle}
-                  onChange={(e) => setUploadTitle(e.target.value)}
-                  className="form-input"
-                />
-              </div>
-
-              {jobStatus && jobStatus.status !== "done" && (
-                <div className="status-box" data-testid="job-status">
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                    <span>
-                      Stage: <strong>{jobStatus.stage}</strong>
-                    </span>
-                    <span>{jobStatus.progress}%</span>
-                  </div>
-                  <div className="progress-track">
-                    <div className="progress-fill" style={{ width: `${jobStatus.progress}%` }} />
-                  </div>
-                </div>
-              )}
-
-              {uiError && (
-                <div className="error-text" role="alert">
-                  {uiError}
-                </div>
-              )}
-
-              <div className="upload-modal-footer">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setIsUploadModalOpen(false)}
-                  disabled={isUploading}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn green"
-                  disabled={!backendAvailable || activeJobId !== null || isUploading}
-                >
-                  {isUploading ? "Uploading..." : activeJobId ? "Processing..." : "Upload & Analyze"}
-                </button>
-              </div>
-            </form>
+            <FileUploadCard
+              files={uploadedFiles}
+              onFilesChange={handleFilesChange}
+              onFileRemove={handleFileRemove}
+              onClose={handleCloseUploadModal}
+            />
           </div>
         </div>
       )}

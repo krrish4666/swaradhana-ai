@@ -11,9 +11,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable
 
+import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -39,6 +40,7 @@ def create_app(
     web_dist_dir: Path | None = None,
     chords_dir: Path | None = None,
     chords_analyzer: Callable[..., Any] | None = None,
+    dev_mode: bool = False,
 ) -> FastAPI:
     resolved_songs_dir = (
         Path(songs_dir).resolve()
@@ -47,6 +49,8 @@ def create_app(
     )
     resolved_songs_dir.mkdir(parents=True, exist_ok=True)
     runner = pipeline_runner or run_pipeline
+
+    vite_dev_server = os.environ.get("VITE_DEV_SERVER", "http://127.0.0.1:5173")
 
     job_queue: queue.Queue[dict[str, Any] | None] = queue.Queue()
     jobs_lock = threading.Lock()
@@ -95,11 +99,15 @@ def create_app(
     async def lifespan(_app: FastAPI):
         thread = threading.Thread(target=worker_loop, name="sargam-worker", daemon=True)
         thread.start()
+        if dev_mode:
+            app.state.http_client = httpx.AsyncClient(base_url=vite_dev_server, timeout=30.0)
         try:
             yield
         finally:
             job_queue.put(None)
             thread.join(timeout=5.0)
+            if dev_mode:
+                await app.state.http_client.aclose()
 
     app = FastAPI(title="Sargam Visualizer API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
@@ -235,11 +243,46 @@ def create_app(
         create_chords_router(chords_dir=chords_dir, analyzer=chords_analyzer)
     )
 
-    dist_path = web_dist_dir or (Path(__file__).resolve().parent.parent / "web" / "dist")
-    if dist_path.exists():
-        app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="web")
+    if dev_mode:
+        @app.api_route("/{full_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
+        async def proxy_to_vite(request: Request, full_path: str):
+            if full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="Not found")
+            
+            url = f"/{full_path}" if full_path else "/"
+            client: httpx.AsyncClient = request.app.state.http_client
+            
+            headers = dict(request.headers)
+            headers.pop("host", None)
+            
+            body = await request.body()
+            
+            resp = await client.request(
+                method=request.method,
+                url=url,
+                headers=headers,
+                content=body,
+                params=request.query_params,
+                follow_redirects=False,
+            )
+            
+            response_headers = dict(resp.headers)
+            response_headers.pop("content-encoding", None)
+            response_headers.pop("transfer-encoding", None)
+            
+            return StreamingResponse(
+                resp.aiter_bytes(),
+                status_code=resp.status_code,
+                headers=response_headers,
+                media_type=resp.headers.get("content-type"),
+            )
+    else:
+        dist_path = web_dist_dir or (Path(__file__).resolve().parent.parent / "web" / "dist")
+        if dist_path.exists():
+            app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="web")
 
     return app
 
 
-app = create_app()
+dev_mode = os.environ.get("SARGAM_DEV_MODE", "").lower() in ("1", "true", "yes")
+app = create_app(dev_mode=dev_mode)

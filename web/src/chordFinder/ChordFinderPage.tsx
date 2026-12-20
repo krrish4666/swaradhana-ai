@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Sun, Moon } from "lucide-react";
 import { ChordDiagramModal } from "./ChordDiagramModal";
 import { ChordTimeline } from "./ChordTimeline";
 import { NowPlayingPanel } from "./NowPlayingPanel";
@@ -50,6 +51,20 @@ export function ChordFinderPage() {
   const [nppInstrument, setNppInstrument] = useState<"guitar" | "keyboard">(
     () => (localStorage.getItem("swaram-npp-instrument") === "keyboard" ? "keyboard" : "guitar"),
   );
+
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem("swaradhana-theme");
+      return stored === "dark" ? "dark" : "light";
+    }
+    return "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("swaradhana-theme", theme);
+  }, [theme]);
+
   const [modalChord, setModalChord] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -215,23 +230,41 @@ export function ChordFinderPage() {
   }, [analysis, beginnerMode, capoPosition, transpose]);
 
   return (
-    <div className="cf-shell">
-      <header className="cf-topbar">
-        <div className="cf-top-left">
-          <a href="/" className="cf-brand-link">
-            <span className="cf-brand">Swaradhana AI</span>
+    <div className="app-shell">
+      {/* Top Navbar */}
+      <header className="top-bar" role="banner">
+        <div className="top-left">
+          <a href="/" className="brand-link">
+            <span className="brand-title">Swaradhana AI</span>
           </a>
-          <nav className="cf-nav" aria-label="Services">
-            <a href="/" className="cf-nav-link">
+          <nav className="top-nav" aria-label="Services">
+            <a href="/" className="top-nav-link">
               Home
             </a>
-            <a href="/note-visualiser.html" className="cf-nav-link">
+            <a href="/note-visualiser.html" className="top-nav-link">
               Note Visualiser
             </a>
-            <a href="/chord-finder.html" className="cf-nav-link active">
+            <a href="/chord-finder.html" className="top-nav-link active">
               Chord Finder
             </a>
           </nav>
+        </div>
+
+        <div className="top-right">
+          {/* Theme Toggle (Day / Night) */}
+          <button
+            type="button"
+            className="nav-icon-btn"
+            onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
+            aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          >
+            {theme === "dark" ? (
+              <Sun width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            ) : (
+              <Moon width="18" height="18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            )}
+          </button>
         </div>
       </header>
 

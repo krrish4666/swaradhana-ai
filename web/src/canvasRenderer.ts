@@ -72,6 +72,7 @@ export interface RenderParams {
   pixelsPerSecond: number;
   scrollLeft: number;
   scrollTop: number;
+  theme: "light" | "dark";
 }
 
 function rectsOverlap(a: Rect, b: Rect, pad = 6): boolean {
@@ -162,7 +163,48 @@ export function renderVisualizerFrame(
     pixelsPerSecond,
     scrollLeft,
     scrollTop,
+    theme,
   } = params;
+
+  const isDark = theme === "dark";
+
+  // Theme-aware color palette
+  const BG = isDark ? "#14100c" : "#faf7f2";
+  const HEADER_BG = isDark ? "rgba(20, 16, 12, 0.92)" : "rgba(250, 247, 242, 0.92)";
+  const HEADER_LINE = isDark ? "rgba(217, 195, 169, 0.2)" : "rgba(115, 75, 52, 0.14)";
+  const LINE_TEXT = isDark ? "#d9c3a9" : "#38bdf8";
+  const SCREEN_TEXT = isDark ? "#e8dccf" : "#1a120c";
+  const ROW_ACTIVE_BG = isDark ? "rgba(217, 195, 169, 0.12)" : "rgba(251, 113, 133, 0.07)";
+  const ROW_ACTIVE_LINE = isDark ? "rgba(217, 195, 169, 0.5)" : "rgba(251, 113, 133, 0.45)";
+  const ROW_SA_BG = isDark ? "rgba(217, 195, 169, 0.08)" : "rgba(250, 204, 21, 0.035)";
+  const ROW_SA_LINE = isDark ? "rgba(217, 195, 169, 0.3)" : "rgba(250, 204, 21, 0.25)";
+  const ROW_PA_LINE = isDark ? "rgba(217, 195, 169, 0.25)" : "rgba(56, 189, 248, 0.14)";
+  const ROW_DEFAULT_LINE = isDark ? "rgba(217, 195, 169, 0.12)" : "rgba(148, 163, 184, 0.07)";
+  const NOTE_LINE_DEFAULT = isDark ? "rgba(217, 195, 169, 0.45)" : "rgba(115, 75, 52, 0.45)";
+  const NOTE_LINE_ACTIVE = isDark ? "#d9c3a9" : "#734b34";
+  const NOTE_LINE_LOOPED = isDark ? "#facc15" : "#facc15";
+  const NOTE_LINE_FUTURE = isDark ? "rgba(217, 195, 169, 0.35)" : "rgba(148, 163, 184, 0.35)";
+  const CURVE_PAST = isDark ? "#d9c3a9" : "#fb7185";
+  const CURVE_PAST_GLOW = isDark ? "rgba(217, 195, 169, 0.42)" : "rgba(251, 113, 133, 0.42)";
+  const CURVE_FUTURE = isDark ? "rgba(217, 195, 169, 0.28)" : "rgba(148, 163, 184, 0.28)";
+  const DOT_BG_DEFAULT = isDark ? "#d9c3a9" : "#080b12";
+  const DOT_BG_ACTIVE = isDark ? "#ffffff" : "#ffffff";
+  const DOT_BG_REACHED = isDark ? "#e8dccf" : "#f8fafc";
+  const DOT_BG_EMPTY = isDark ? "#2d2016" : "#0f172a";
+  const DOT_STROKE_ACTIVE = isDark ? "#734b34" : "#fb7185";
+  const DOT_STROKE_REACHED = isDark ? "#d9c3a9" : "#fb7185";
+  const DOT_STROKE_EMPTY = isDark ? "rgba(217, 195, 169, 0.72)" : "rgba(148, 163, 184, 0.72)";
+  const LABEL_ACTIVE = isDark ? "#d9c3a9" : "#5a3a27";
+  const LABEL_LOOPED = isDark ? "#facc15" : "#facc15";
+  const LABEL_FUTURE = isDark ? "#b8a48e" : "#64748b";
+  const LABEL_DEFAULT = isDark ? "#e8dccf" : "#734b34";
+  const PLAYHEAD_LINE = isDark ? "rgba(217, 195, 169, 0.25)" : "rgba(248, 250, 252, 0.16)";
+  const PLAYHEAD_POINT = isDark ? "#d9c3a9" : "#fda4af";
+  const PLAYHEAD_POINT_SHADOW = isDark ? "rgba(217, 195, 169, 0.85)" : "rgba(251, 113, 133, 0.85)";
+  const BAND_BADGE_BG = isDark ? "rgba(20, 16, 12, 0.88)" : "rgba(8, 13, 20, 0.88)";
+  const BAND_BADGE_TEXT = isDark ? "#d9c3a9" : "#dcfce7";
+  const BAND_BADGE_STROKE_ACTIVE = isDark ? "rgba(217, 195, 169, 0.8)" : "rgba(74, 222, 128, 0.8)";
+  const BAND_BADGE_STROKE_IDLE = isDark ? "rgba(217, 195, 169, 0.75)" : "rgba(29, 185, 84, 0.75)";
 
   const plotLeft = Y_AXIS_WIDTH;
   const plotRight = W - Y_AXIS_WIDTH;
@@ -224,7 +266,7 @@ export function renderVisualizerFrame(
     }
   }
 
-  ctx.fillStyle = "#000000";
+  ctx.fillStyle = BG;
   ctx.fillRect(0, 0, W, H);
 
   for (let midi = minMidi; midi <= maxMidi; midi++) {
@@ -237,20 +279,20 @@ export function renderVisualizerFrame(
     if (y < plotTop - rowH || y > plotBottom + rowH) continue;
 
     if (isActiveRow) {
-      ctx.fillStyle = "rgba(251, 113, 133, 0.07)";
+      ctx.fillStyle = ROW_ACTIVE_BG;
       ctx.fillRect(plotLeft, y - rowH / 2, plotW, rowH);
     } else if (isSa) {
-      ctx.fillStyle = "rgba(250, 204, 21, 0.035)";
+      ctx.fillStyle = ROW_SA_BG;
       ctx.fillRect(plotLeft, y - rowH / 2, plotW, rowH);
     }
 
     ctx.strokeStyle = isActiveRow
-      ? "rgba(251, 113, 133, 0.45)"
+      ? ROW_ACTIVE_LINE
       : isSa
-      ? "rgba(250, 204, 21, 0.25)"
+      ? ROW_SA_LINE
       : isPa
-      ? "rgba(56, 189, 248, 0.14)"
-      : "rgba(148, 163, 184, 0.07)";
+      ? ROW_PA_LINE
+      : ROW_DEFAULT_LINE;
     ctx.lineWidth = isActiveRow ? 1.5 : 1;
     ctx.beginPath();
     ctx.moveTo(plotLeft, y);
@@ -258,9 +300,9 @@ export function renderVisualizerFrame(
     ctx.stroke();
   }
 
-  ctx.fillStyle = "rgba(10, 14, 24, 0.92)";
+  ctx.fillStyle = HEADER_BG;
   ctx.fillRect(0, 0, W, HEADER_H);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+  ctx.strokeStyle = HEADER_LINE;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, HEADER_H);
@@ -269,11 +311,11 @@ export function renderVisualizerFrame(
 
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#38bdf8";
+  ctx.fillStyle = LINE_TEXT;
   ctx.font = "700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(`LINE ${screen.line + 1} / ${screens.length}  ·  ${song.title.toUpperCase()}`, plotLeft, 15);
 
-  ctx.fillStyle = "#f8fafc";
+  ctx.fillStyle = SCREEN_TEXT;
   ctx.font = '700 20px "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif';
   ctx.fillText(screen.text, plotLeft, 36, plotW);
 
@@ -295,9 +337,12 @@ export function renderVisualizerFrame(
       const drawX2 = Math.min(plotRight, bx2);
       if (drawX2 > drawX1) {
         ctx.fillStyle = dragSelection
-          ? "rgba(29, 185, 84, 0.2)"
+          ? isDark
+            ? "rgba(29, 185, 84, 0.25)"
+            : "rgba(29, 185, 84, 0.2)"
+          : isDark
+          ? "rgba(29, 185, 84, 0.15)"
           : "rgba(29, 185, 84, 0.12)";
-        ctx.fillRect(drawX1, bandTop, drawX2 - drawX1, bandHeight);
       }
     }
   }
@@ -328,12 +373,12 @@ export function renderVisualizerFrame(
 
     if (!showPitchCurve) {
       ctx.strokeStyle = isActive
-        ? "#fb7185"
+        ? NOTE_LINE_ACTIVE
         : isLooped
-        ? "#facc15"
+        ? NOTE_LINE_LOOPED
         : isFuture
-        ? "rgba(148, 163, 184, 0.35)"
-        : "#38bdf8";
+        ? NOTE_LINE_FUTURE
+        : NOTE_LINE_DEFAULT;
       ctx.lineWidth = isActive ? 4 : 3;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -341,7 +386,7 @@ export function renderVisualizerFrame(
       ctx.lineTo(Math.max(x1 + 4, x2), y);
       ctx.stroke();
     } else if (isLooped) {
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.8)";
+      ctx.strokeStyle = NOTE_LINE_LOOPED;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(x1, y);
@@ -390,7 +435,7 @@ export function renderVisualizerFrame(
       if (pts.length < 2) return;
       ctx.save();
       if (glow) {
-        ctx.shadowColor = "rgba(251, 113, 133, 0.42)";
+        ctx.shadowColor = CURVE_PAST_GLOW;
         ctx.shadowBlur = 9;
       }
       ctx.strokeStyle = stroke;
@@ -408,11 +453,11 @@ export function renderVisualizerFrame(
 
     if (showFullLine && futurePoints.length >= 2) {
       drawnSegments.push(futurePoints);
-      strokePolyline(futurePoints, "rgba(148, 163, 184, 0.28)", false);
+      strokePolyline(futurePoints, CURVE_FUTURE, false);
     }
     if (pastPoints.length >= 2) {
       drawnSegments.push(pastPoints);
-      strokePolyline(pastPoints, "#fb7185", true);
+      strokePolyline(pastPoints, CURVE_PAST, true);
     }
     if (pastPoints.length > 0) {
       playheadPoint = pastPoints[pastPoints.length - 1];
@@ -461,25 +506,25 @@ export function renderVisualizerFrame(
 
       ctx.beginPath();
       ctx.arc(dot.x, dot.y, r + 1.6, 0, Math.PI * 2);
-      ctx.fillStyle = "#080b12";
+      ctx.fillStyle = DOT_BG_DEFAULT;
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(dot.x, dot.y, r, 0, Math.PI * 2);
       if (isLoopedDot) {
-        ctx.fillStyle = "#facc15";
+        ctx.fillStyle = NOTE_LINE_LOOPED;
       } else if (isActiveDot) {
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = DOT_BG_ACTIVE;
         ctx.lineWidth = 2.2;
-        ctx.strokeStyle = "#fb7185";
+        ctx.strokeStyle = DOT_STROKE_ACTIVE;
       } else if (isReached) {
-        ctx.fillStyle = "#f8fafc";
+        ctx.fillStyle = DOT_BG_REACHED;
         ctx.lineWidth = 1.6;
-        ctx.strokeStyle = "#fb7185";
+        ctx.strokeStyle = DOT_STROKE_REACHED;
       } else {
-        ctx.fillStyle = "#0f172a";
+        ctx.fillStyle = DOT_BG_EMPTY;
         ctx.lineWidth = 1.6;
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.72)";
+        ctx.strokeStyle = DOT_STROKE_EMPTY;
       }
       ctx.fill();
       if (!isLoopedDot) {
@@ -638,12 +683,12 @@ export function renderVisualizerFrame(
 
     ctx.font = `700 ${chosenFontPx}px system-ui, -apple-system, sans-serif`;
     ctx.fillStyle = lt.isActive
-      ? "#fb7185"
+      ? LABEL_ACTIVE
       : lt.isLooped
-      ? "#facc15"
+      ? LABEL_LOOPED
       : lt.isFuture
-      ? "#64748b"
-      : "#f8fafc";
+      ? LABEL_FUTURE
+      : LABEL_DEFAULT;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(
@@ -691,15 +736,15 @@ export function renderVisualizerFrame(
       const pillX = Math.min(plotRight - pillW - 6, Math.max(plotLeft + 6, rawPillX + 6));
       const pillY = bandTop + 8;
 
-      ctx.fillStyle = "rgba(8, 13, 20, 0.88)";
-      ctx.strokeStyle = isDragging ? "rgba(74, 222, 128, 0.8)" : "rgba(29, 185, 84, 0.75)";
+      ctx.fillStyle = BAND_BADGE_BG;
+      ctx.strokeStyle = isDragging ? BAND_BADGE_STROKE_ACTIVE : BAND_BADGE_STROKE_IDLE;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(pillX, pillY, pillW, pillH, 6);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = "#dcfce7";
+      ctx.fillStyle = BAND_BADGE_TEXT;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(badgeText, pillX + 7, pillY + pillH / 2 + 0.5);
@@ -709,7 +754,7 @@ export function renderVisualizerFrame(
 
   const playT = Math.max(0, Math.min(currentTime, songDuration));
   const playX = timeToX(playT);
-  ctx.strokeStyle = "rgba(248, 250, 252, 0.16)";
+  ctx.strokeStyle = PLAYHEAD_LINE;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(playX, AXIS_TOP_PAD);
@@ -718,9 +763,9 @@ export function renderVisualizerFrame(
 
   if (playheadPoint) {
     ctx.save();
-    ctx.shadowColor = "rgba(251, 113, 133, 0.85)";
+    ctx.shadowColor = PLAYHEAD_POINT_SHADOW;
     ctx.shadowBlur = 12;
-    ctx.fillStyle = "#fda4af";
+    ctx.fillStyle = PLAYHEAD_POINT;
     ctx.beginPath();
     ctx.arc(playheadPoint.x, playheadPoint.y, 5, 0, Math.PI * 2);
     ctx.fill();
