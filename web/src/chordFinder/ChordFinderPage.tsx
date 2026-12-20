@@ -237,6 +237,9 @@ export function ChordFinderPage() {
           <a href="/" className="brand-link">
             <span className="brand-title">Swaradhana AI</span>
           </a>
+        </div>
+
+        <div className="top-center">
           <nav className="top-nav" aria-label="Services">
             <a href="/" className="top-nav-link">
               Home

@@ -154,6 +154,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isSongsMenuOpen, setIsSongsMenuOpen] = useState(false);
   const [isPlayerMenuOpen, setIsPlayerMenuOpen] = useState(false);
 
@@ -1301,6 +1302,9 @@ export function App() {
           <a href="/" className="brand-link">
             <span className="brand-title">Swaradhana AI</span>
           </a>
+        </div>
+
+        <div className="top-center">
           <nav className="top-nav" aria-label="Services">
             <a href="/" className="top-nav-link">
               Home
@@ -1315,41 +1319,52 @@ export function App() {
         </div>
 
         <div className="top-right">
-          {/* Navbar Search Input */}
+          {/* Navbar Search Input (collapses to icon on small screens) */}
           <div className="navbar-search">
-            <svg
-              className="navbar-search-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <input
-              type="text"
-              className="navbar-search-input"
-              placeholder="Search songs..."
-              value={searchQuery}
-              onFocus={() => setIsSongsMenuOpen(true)}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                if (!isSongsMenuOpen) setIsSongsMenuOpen(true);
-              }}
+            <button
+              type="button"
+              className="navbar-search-toggle"
+              onClick={() => setIsSearchOpen((v) => !v)}
               aria-label="Search songs"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className="navbar-search-clear"
-                onClick={() => setSearchQuery("")}
-                aria-label="Clear search"
+            >
+              <svg
+                className="navbar-search-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                ×
-              </button>
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+            {isSearchOpen && (
+              <div className="navbar-search-input-wrap">
+                <input
+                  type="text"
+                  className="navbar-search-input"
+                  placeholder="Search songs..."
+                  value={searchQuery}
+                  onFocus={() => setIsSongsMenuOpen(true)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (!isSongsMenuOpen) setIsSongsMenuOpen(true);
+                  }}
+                  aria-label="Search songs"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="navbar-search-clear"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -2095,9 +2110,10 @@ export function App() {
               </button>
             </Tooltip>
           </div>
+        </div>
 
-          <div className="progress-row">
-            <span className="time-display">{formatTime(currentTime)}</span>
+        <div className="progress-row">
+          <span className="time-display">{formatTime(currentTime)}</span>
             <div
               className="progress-container"
               onClick={(e) => {
@@ -2133,7 +2149,6 @@ export function App() {
             </div>
             <span className="time-display end">{formatTime(duration || song?.duration || 0)}</span>
           </div>
-        </div>
 
         {/* Right Section - Inline on Desktop, Wrapped in Hamburger Menu on Small Screens */}
         <div className="player-right">

@@ -39,6 +39,7 @@
   --accent-gold-hover: var(--clay);
   --accent-coral: var(--copper);
   --accent-blue: var(--walnut);
+  --nav-active-bg: color-mix(in srgb, var(--walnut) 14%, transparent);
   --border-subtle: var(--line);
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -85,6 +86,7 @@
   --accent-gold-hover: var(--clay);
   --accent-coral: var(--copper);
   --accent-blue: var(--copper);
+  --nav-active-bg: color-mix(in srgb, var(--copper) 18%, transparent);
   --border-subtle: var(--line);
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -172,7 +174,7 @@ body,
 }
 
 .cf-nav-link.active {
-  background: rgba(29, 185, 84, 0.16);
+  background: var(--nav-active-bg);
   color: var(--accent-green);
 }
 

@@ -184,27 +184,27 @@ export function renderVisualizerFrame(
   const NOTE_LINE_ACTIVE = isDark ? "#d9c3a9" : "#734b34";
   const NOTE_LINE_LOOPED = isDark ? "#facc15" : "#facc15";
   const NOTE_LINE_FUTURE = isDark ? "rgba(217, 195, 169, 0.35)" : "rgba(148, 163, 184, 0.35)";
-  const CURVE_PAST = isDark ? "#d9c3a9" : "#fb7185";
-  const CURVE_PAST_GLOW = isDark ? "rgba(217, 195, 169, 0.42)" : "rgba(251, 113, 133, 0.42)";
+  const CURVE_PAST = isDark ? "#d9c3a9" : "#734b34";
+  const CURVE_PAST_GLOW = isDark ? "rgba(217, 195, 169, 0.42)" : "rgba(115, 75, 52, 0.42)";
   const CURVE_FUTURE = isDark ? "rgba(217, 195, 169, 0.28)" : "rgba(148, 163, 184, 0.28)";
   const DOT_BG_DEFAULT = isDark ? "#d9c3a9" : "#080b12";
   const DOT_BG_ACTIVE = isDark ? "#ffffff" : "#ffffff";
   const DOT_BG_REACHED = isDark ? "#e8dccf" : "#f8fafc";
   const DOT_BG_EMPTY = isDark ? "#2d2016" : "#0f172a";
-  const DOT_STROKE_ACTIVE = isDark ? "#734b34" : "#fb7185";
-  const DOT_STROKE_REACHED = isDark ? "#d9c3a9" : "#fb7185";
+  const DOT_STROKE_ACTIVE = isDark ? "#734b34" : "#734b34";
+  const DOT_STROKE_REACHED = isDark ? "#d9c3a9" : "#734b34";
   const DOT_STROKE_EMPTY = isDark ? "rgba(217, 195, 169, 0.72)" : "rgba(148, 163, 184, 0.72)";
   const LABEL_ACTIVE = isDark ? "#d9c3a9" : "#5a3a27";
   const LABEL_LOOPED = isDark ? "#facc15" : "#facc15";
   const LABEL_FUTURE = isDark ? "#b8a48e" : "#64748b";
   const LABEL_DEFAULT = isDark ? "#e8dccf" : "#734b34";
   const PLAYHEAD_LINE = isDark ? "rgba(217, 195, 169, 0.25)" : "rgba(248, 250, 252, 0.16)";
-  const PLAYHEAD_POINT = isDark ? "#d9c3a9" : "#fda4af";
-  const PLAYHEAD_POINT_SHADOW = isDark ? "rgba(217, 195, 169, 0.85)" : "rgba(251, 113, 133, 0.85)";
+  const PLAYHEAD_POINT = isDark ? "#d9c3a9" : "#d9c3a9";
+  const PLAYHEAD_POINT_SHADOW = isDark ? "rgba(217, 195, 169, 0.85)" : "rgba(115, 75, 52, 0.85)";
   const BAND_BADGE_BG = isDark ? "rgba(20, 16, 12, 0.88)" : "rgba(8, 13, 20, 0.88)";
   const BAND_BADGE_TEXT = isDark ? "#d9c3a9" : "#dcfce7";
-  const BAND_BADGE_STROKE_ACTIVE = isDark ? "rgba(217, 195, 169, 0.8)" : "rgba(74, 222, 128, 0.8)";
-  const BAND_BADGE_STROKE_IDLE = isDark ? "rgba(217, 195, 169, 0.75)" : "rgba(29, 185, 84, 0.75)";
+  const BAND_BADGE_STROKE_ACTIVE = isDark ? "rgba(217, 195, 169, 0.8)" : "rgba(115, 75, 52, 0.8)";
+  const BAND_BADGE_STROKE_IDLE = isDark ? "rgba(217, 195, 169, 0.75)" : "rgba(115, 75, 52, 0.75)";
 
   const plotLeft = Y_AXIS_WIDTH;
   const plotRight = W - Y_AXIS_WIDTH;
@@ -338,11 +338,11 @@ export function renderVisualizerFrame(
       if (drawX2 > drawX1) {
         ctx.fillStyle = dragSelection
           ? isDark
-            ? "rgba(29, 185, 84, 0.25)"
-            : "rgba(29, 185, 84, 0.2)"
+            ? "rgba(115, 75, 52, 0.25)"
+            : "rgba(115, 75, 52, 0.2)"
           : isDark
-          ? "rgba(29, 185, 84, 0.15)"
-          : "rgba(29, 185, 84, 0.12)";
+          ? "rgba(115, 75, 52, 0.15)"
+          : "rgba(115, 75, 52, 0.12)";
       }
     }
   }
@@ -703,7 +703,7 @@ export function renderVisualizerFrame(
     const bx2 = timeToX(activeBand.end);
     if (bx2 >= plotLeft && bx1 <= plotRight) {
       const isDragging = Boolean(dragSelection);
-      const edgeColor = isDragging ? "#4ade80" : "#1db954";
+      const edgeColor = isDragging ? "#d9c3a9" : "#734b34";
       ctx.save();
       ctx.strokeStyle = edgeColor;
       ctx.lineWidth = isDragging ? 2 : 1.75;
