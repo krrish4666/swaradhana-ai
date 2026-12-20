@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Sun, Moon, Search } from "lucide-react";
+import { Sun, Moon, Search, Trash2 } from "lucide-react";
+import { ConfirmDeleteModal } from "../components/ui/confirm-delete-modal";
 import { ChordDiagramModal } from "./ChordDiagramModal";
 import { ChordTimeline } from "./ChordTimeline";
 import { NowPlayingPanel } from "./NowPlayingPanel";
@@ -68,6 +69,9 @@ export function ChordFinderPage() {
   }, [theme]);
 
   const [modalChord, setModalChord] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ChordSummary | null>(null);
+  const [isDeletingItem, setIsDeletingItem] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -206,6 +210,46 @@ export function ChordFinderPage() {
     },
     [syncOnce],
   );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deleteTarget || isDeletingItem) return;
+    setIsDeletingItem(true);
+    setDeleteError(null);
+    const targetId = deleteTarget.id;
+    const wasActive = analysis?.id === targetId;
+
+    if (wasActive) {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      }
+      setIsPlaying(false);
+      setActiveIdx(-1);
+      lastActiveIdxRef.current = -1;
+      setCurrentTime(0);
+      setDuration(0);
+      setAnalysis(null);
+      await new Promise((resolve) => window.setTimeout(resolve, 80));
+    }
+
+    try {
+      const resp = await fetch(`/api/chords/${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(typeof body?.detail === "string" ? body.detail : `HTTP ${resp.status}`);
+      }
+      setHistory((prev) => prev.filter((item) => item.id !== targetId));
+      setDeleteTarget(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Could not delete chord analysis.");
+    } finally {
+      setIsDeletingItem(false);
+    }
+  }, [deleteTarget, isDeletingItem, analysis?.id]);
 
   const capoPosition = useMemo(() => {
     if (!beginnerMode || !analysis?.chords.length) return 0;
@@ -413,15 +457,31 @@ export function ChordFinderPage() {
             ) : (
               <div className="cf-history-list">
                 {filteredHistory.map((item) => (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    className={`cf-history-item ${analysis?.id === item.id ? "active" : ""}`}
-                    onClick={() => loadAnalysis(item.id)}
+                    className={`cf-history-row ${analysis?.id === item.id ? "active" : ""}`}
                   >
-                    <span className="cf-history-name">{item.title}</span>
-                    <span className="cf-history-meta">{item.chord_count} chords</span>
-                  </button>
+                    <button
+                      type="button"
+                      className={`cf-history-item ${analysis?.id === item.id ? "active" : ""}`}
+                      onClick={() => loadAnalysis(item.id)}
+                    >
+                      <span className="cf-history-name">{item.title}</span>
+                      <span className="cf-history-meta">{item.chord_count} chords</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="cf-history-delete-btn"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteTarget(item);
+                      }}
+                      aria-label={`Delete ${item.title}`}
+                      title={`Permanently delete ${item.title}`}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -598,6 +658,22 @@ export function ChordFinderPage() {
         chordName={modalChord}
         initialInstrument={nppInstrument}
         onClose={() => setModalChord(null)}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={deleteTarget !== null}
+        itemTitle={deleteTarget?.title ?? ""}
+        itemTypeLabel="Chord Analysis"
+        detailsText="The saved chord progression data and audio file for this song will be permanently deleted from disk."
+        isDeleting={isDeletingItem}
+        error={deleteError}
+        onCancel={() => {
+          if (!isDeletingItem) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

@@ -15,13 +15,13 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
       <div
         ref={ref}
         className={cn(
-          "relative h-4 w-full overflow-hidden rounded-full bg-secondary",
+          "relative h-4 w-full overflow-hidden rounded-full bg-[var(--upload-progress-track,rgba(115,75,52,0.15))]",
           className
         )}
         {...props}
       >
         <div
-          className="h-full bg-primary transition-all duration-300 ease-out"
+          className="h-full rounded-full bg-[var(--upload-accent,#734b34)] transition-all duration-300 ease-out"
           style={{ width: `${percentage}%` }}
         />
       </div>

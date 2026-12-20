@@ -94,10 +94,12 @@
   --radius-full: 9999px;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 html,
@@ -356,13 +358,34 @@ body,
   overflow-y: auto;
 }
 
-.cf-history-item {
+.cf-history-row {
   width: 100%;
-  text-align: left;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.cf-history-row:hover {
+  background: var(--bg-hover);
+}
+
+.cf-history-row.active {
+  border-color: var(--accent-green);
+  background: rgba(115, 75, 52, 0.12);
+}
+
+.cf-history-item {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 9px 6px 9px 10px;
   color: var(--text-primary);
   cursor: pointer;
   display: flex;
@@ -371,13 +394,25 @@ body,
   gap: 8px;
 }
 
-.cf-history-item:hover {
-  background: var(--bg-hover);
+.cf-history-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  margin-right: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
 }
 
-.cf-history-item.active {
-  border-color: var(--accent-green);
-  background: rgba(115, 75, 52, 0.12);
+.cf-history-delete-btn:hover:not(:disabled) {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.14);
 }
 
 .cf-history-name {

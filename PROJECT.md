@@ -65,7 +65,9 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 │       ├── canvasRenderer.ts# 2D Canvas frame renderer, axes, labels, A-B loop overlay, dots
 │       ├── tone.ts          # Web Audio API reference tone synthesizer
 │       ├── App.tsx          # Note Visualiser player state, RAF sync/looping, F/C jumps, controls
-│       ├── styles.css       # Dark landscape UI layout CSS for Note Visualiser
+│       ├── styles.css       # Light & Dark warm theme CSS for Note Visualiser
+│       ├── components/ui/   # Theme-aware button, progress bar, FileUploadCard, ConfirmDeleteModal
+│       ├── lib/utils.ts     # Tailwind class merge helper (`cn`)
 │       ├── music.test.ts    # Vitest tests for Swara naming, screen building & note stepping
 │       ├── pitchShape.test.ts # Vitest tests for punch dots, extractShapedNotes, vibrato & murki
 │       ├── chordFinderMain.tsx # Chord Finder root mount
@@ -162,7 +164,8 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 | `GET /api/songs/{id}/status` | Reads live memory `jobs_state` or disk `status.json` / `song.json`. |
 | `GET /api/songs/{id}` | Returns parsed `song.json` (404 if not yet completed). |
 | `PATCH /api/songs/{id}` | Updates `sa_hz`, `title`, or `notes` atomically on disk via `atomic_write_json()`. |
-| `GET /api/songs/{id}/audio?track=...` | Serves `original.wav`, `vocals.wav`, or `instrumental.wav` with HTTP `206` / `416` byte-range seeking. |
+| `GET /api/songs/{id}/audio?track=...` | Serves `original.wav`, `vocals.wav`, or `instrumental.wav` with non-locking HTTP `206` / `416` byte-range seeking. |
+| `DELETE /api/songs/{id}` | Rejects active jobs (`409`); otherwise deletes `songs/<id>/` (stems, pitch cache, `song.json`) via `safe_rmtree()`. |
 
 ### Chord Finder Endpoints (`backend/chords_api.py`)
 | Endpoint | Behavior |
@@ -170,7 +173,8 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 | `GET /api/chords` | Lists completed chord analyses in `chords_jobs/` (`id`, `title`, `duration`, `chord_count`, `processing_time_ms`). |
 | `POST /api/chords/analyze` | Accepts multipart `audio` (`<= 30 MB`) and optional `title`; runs BTC inference under `asyncio.Semaphore(2)` and returns `chords.json`. |
 | `GET /api/chords/{id}` | Returns saved `chords.json` (404 if not found). |
-| `GET /api/chords/{id}/audio` | Streams `original.wav` with HTTP `206` byte-range seeking. |
+| `GET /api/chords/{id}/audio` | Streams `original.wav` with non-locking HTTP `206` byte-range seeking. |
+| `DELETE /api/chords/{id}` | Permanently deletes `chords_jobs/<id>/` (`chords.json` and `original.wav`) via `safe_rmtree()`. |
 
 ### Static Web Routes (`StaticFiles(..., html=True)`)
 - `/` → `HomePage` (`web/dist/index.html`)
@@ -185,16 +189,16 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 - Maintains Swaradhana AI's dark palette (`#000000` / `#121212` / `#181818` / `#1db954` / `#fb7185` / `#38bdf8`) with classical tanpura resonance rings, Western 5-line musical staff, pitch contour motif, Devanagari ↔ Western note chips, and dual launch cards querying `/api/songs` and `/api/chords` counts.
 
 ### Note Visualiser (`web/src/App.tsx`, `music.ts`, `pitchShape.ts`, `canvasRenderer.ts`)
-- **Top Navigation Bar:** Brand link (`Swaradhana AI` → `/`), service tabs, song search, **Processed Songs** popover menu, and **Upload Music** modal (`POST /api/songs`, polling `/status` every `500 ms`).
-- **Zoomable Scrollable Timeline:** Virtual horizontal timeline (`25`–`320 px/s`, default `90 px/s`) paired with sticky DOM **Devanagari Left Y-Axis** and **Western Right Y-Axis** (`ROW_HEIGHT = 32 px`).
-- **Visual Pitch Shaping (`pitchShape.ts`) & 1-to-1 Note Sync (`App.tsx`, `canvasRenderer.ts`):** Light 3-frame filter, pitch hysteresis (`> 0.72 st` over `40 ms` or `> 1.15 st` over `20 ms`), murki punch dots (`dur <= 160 ms`), periodic vibrato detection (`3.2–9.5 Hz`, `rms >= 0.13 st`), quintic smootherstep S-curves, and non-overlapping floating swara labels. `extractShapedNotes()` maps each `ShapedAnchor`/`ShapedDot` 1-to-1 (unique `a1`, `a2`, ... IDs) into `displayNotes` so rapid murkis appear in the Swara strip, trigger Y-axis/grid glows, and loop individually via nearest-hitbox distance selection.
-- **Custom A–B Region Loop (`canvasRenderer.ts`, `App.tsx`):** `Shift + Drag` or the `A–B Loop` toggle selects any `TimeRange` (`>= 0.15 s`) with `7 px` draggable edge handles, live timestamp badge, `.loop-region-pill` clear control, green `.is-region-looped` strip chips, and seamless RAF wrap/seek enforcement.
+- **Top Navigation Bar, Themes & Modals (`App.tsx`, `styles.css`, `file-upload-card.tsx`, `confirm-delete-modal.tsx`):** Brand link (`Swaradhana AI` → `/`), service tabs, persistent search input, Light/Dark (`data-theme`) toggle synced via `localStorage`, **Processed Songs** popover with permanent dustbin deletion (`DELETE /api/songs/{id}` + `ConfirmDeleteModal`), and **FileUploadCard** upload modal showing an animated circular progress ring, `%` bar, and 6-step backend stage timeline (`POST /api/songs`, polling `/status` every `500 ms`).
+- **Zoomable Scrollable Timeline:** Virtual horizontal timeline (`25`–`320 px/s`, default `90 px/s`) paired with sticky DOM **Devanagari Left Y-Axis** and **Western Right Y-Axis** (`ROW_HEIGHT = 32 px`) with active/pitched row highlights.
+- **Visual Pitch Shaping (`pitchShape.ts`) & 1-to-1 Note Sync (`App.tsx`, `canvasRenderer.ts`):** Theme-aware pitch canvas; light 3-frame filter, pitch hysteresis (`> 0.72 st` over `40 ms` or `> 1.15 st` over `20 ms`), murki punch dots (`dur <= 160 ms`), periodic vibrato detection (`3.2–9.5 Hz`, `rms >= 0.13 st`), quintic smootherstep S-curves, and non-overlapping floating swara labels. `extractShapedNotes()` maps each `ShapedAnchor`/`ShapedDot` 1-to-1 (unique `a1`, `a2`, ... IDs) into `displayNotes` so rapid murkis appear in the Swara strip, trigger Y-axis/grid glows, and loop individually via nearest-hitbox distance selection.
+- **Custom A–B Region Loop (`canvasRenderer.ts`, `App.tsx`):** `Shift + Drag` or the `A–B Loop` toggle selects any `TimeRange` (`>= 0.15 s`) with `7 px` draggable edge handles, live timestamp badge, `.loop-region-pill` clear control, walnut/copper `.is-region-looped` strip chips, and seamless RAF wrap/seek enforcement.
 - **Static Playback, Speeds & Shortcuts:** Defaults to static view (`autoFollow = false`) with `0.25x–1.5x` playback rates and decoupled one-shot catch-up shortcuts: `F` (jump graph canvas to playhead) and `C` (instant-snap bottom Swara strip to active chip), alongside `Space`, `←`/`→`, `R`, `Ctrl/Cmd + +/-`, and `Esc`. `window.__SARGAM_SYNC__` exposes frame telemetry.
 
 ### Chord Finder (`web/src/chordFinder/`)
 - **`chordUtils.ts`:** `transposeChord()` (`-11..+11`), `simplifyChord()`, `findOptimalCapo()` (`0..7` maximizing open chords), `computeDifficulty()`, and $O(\log n)$ `findActiveChordIndex()`.
 - **`chordDiagrams.ts`:** Algorithmic `216`-chord + `90`-alias dictionary (`12` roots × `18` qualities), `20` open voicings, CAGED movable E/A barre shapes, `18` hand-crafted + algorithmic slash-chord voicings, and inline SVG renderers (`renderGuitarSVG`, `renderKeyboardSVG`).
-- **`ChordFinderPage.tsx`:** Drag-and-drop upload (`POST /api/chords/analyze`), history sidebar (`GET /api/chords`), `<audio>` `requestAnimationFrame` sync loop updating `activeIdx` React state only on chord transitions (plus a 60 fps `scaleX` progress trace DOM ref), `NowPlayingPanel`, `ChordTimeline`, and `ChordDiagramModal`.
+- **`ChordFinderPage.tsx`:** Drag-and-drop upload (`POST /api/chords/analyze`), navbar search + Day/Night theme toggle, history sidebar (`GET /api/chords`) with dustbin permanent delete (`DELETE /api/chords/{id}` + `ConfirmDeleteModal`), `<audio>` `requestAnimationFrame` sync loop updating `activeIdx` React state only on chord transitions (plus a 60 fps `scaleX` progress trace DOM ref), `NowPlayingPanel`, `ChordTimeline`, and `ChordDiagramModal`.
 
 ---
 

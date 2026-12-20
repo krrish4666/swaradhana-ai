@@ -53,6 +53,21 @@
   --transition-normal: 180ms ease-out;
   --player-height: 96px;
   --top-bar-height: 56px;
+
+  --upload-card-bg: #faf6ee;
+  --upload-surface: rgba(255, 255, 255, 0.78);
+  --upload-surface-hover: rgba(255, 255, 255, 0.94);
+  --upload-footer-bg: rgba(255, 255, 255, 0.45);
+  --upload-border: rgba(115, 75, 52, 0.16);
+  --upload-border-dashed: rgba(115, 75, 52, 0.28);
+  --upload-text: #1f2421;
+  --upload-text-muted: rgba(31, 36, 33, 0.62);
+  --upload-text-subtle: rgba(31, 36, 33, 0.45);
+  --upload-accent: #734b34;
+  --upload-teal: #734b34;
+  --upload-check-fg: #faf6ee;
+  --upload-badge-bg: rgba(242, 226, 191, 0.7);
+  --upload-progress-track: rgba(115, 75, 52, 0.16);
 }
 
 [data-theme="dark"] {
@@ -107,6 +122,21 @@
   --transition-normal: 180ms ease-out;
   --player-height: 96px;
   --top-bar-height: 56px;
+
+  --upload-card-bg: #17120e;
+  --upload-surface: rgba(42, 31, 24, 0.72);
+  --upload-surface-hover: rgba(56, 41, 31, 0.88);
+  --upload-footer-bg: rgba(16, 12, 9, 0.65);
+  --upload-border: rgba(191, 155, 122, 0.22);
+  --upload-border-dashed: rgba(191, 155, 122, 0.34);
+  --upload-text: #efe5d8;
+  --upload-text-muted: rgba(232, 220, 207, 0.72);
+  --upload-text-subtle: rgba(232, 220, 207, 0.48);
+  --upload-accent: #c48e6f;
+  --upload-teal: #d9c3a9;
+  --upload-check-fg: #17120e;
+  --upload-badge-bg: rgba(61, 43, 32, 0.9);
+  --upload-progress-track: rgba(191, 155, 122, 0.22);
 }
 
 @layer base {
@@ -391,12 +421,30 @@
   line-height: 1.5;
 }
 
+.popover-song-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  border-radius: var(--radius-md);
+  transition: background-color var(--transition-fast);
+}
+
+.popover-song-row:hover {
+  background: var(--bg-hover);
+}
+
+.popover-song-row.active {
+  background: color-mix(in srgb, var(--accent-green) 16%, transparent);
+}
+
 .popover-song-item {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  padding: 9px 10px;
+  padding: 9px 6px 9px 10px;
   border: none;
   border-radius: var(--radius-md);
   background: transparent;
@@ -406,12 +454,30 @@
   transition: background-color var(--transition-fast);
 }
 
-.popover-song-item:hover:not(:disabled) {
-  background: var(--bg-hover);
+.popover-song-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  margin-right: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.popover-song-item.active {
-  background: color-mix(in srgb, var(--accent-green) 16%, transparent);
+.popover-song-delete-btn:hover:not(:disabled) {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.popover-song-delete-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .popover-song-item.active .popover-song-title {
@@ -498,6 +564,15 @@
 
 .nav-upload-btn.is-processing {
   animation: pulse-glow 1.5s ease-in-out infinite;
+}
+
+[data-theme="dark"] .nav-upload-btn {
+  background: var(--copper);
+  color: #faf4e5;
+}
+
+[data-theme="dark"] .nav-upload-btn:hover {
+  background: #a67458;
 }
 
 .song-title-display {
@@ -1434,6 +1509,10 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
+}
+
+[data-theme="dark"] .modal-backdrop {
+  background: rgba(5, 4, 2, 0.68);
 }
 
 @layer components {

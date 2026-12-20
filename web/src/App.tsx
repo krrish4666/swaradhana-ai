@@ -23,7 +23,8 @@ import {
 import { extractShapedNotes } from "./pitchShape";
 import type { Note, Song, SongStatus, SongSummary, TrackName } from "./types";
 import { FileUploadCard, type UploadedFile } from "@/components/ui/file-upload-card";
-import { UploadCloud, Sun, Moon, Search } from "lucide-react";
+import { ConfirmDeleteModal } from "@/components/ui/confirm-delete-modal";
+import { UploadCloud, Sun, Moon, Search, Trash2 } from "lucide-react";
 
 declare global {
   interface Window {
@@ -182,6 +183,9 @@ export function App() {
 
   // File upload state for new component
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<SongSummary | null>(null);
+  const [isDeletingSong, setIsDeletingSong] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Active song & player state
   const [song, setSong] = useState<Song | null>(null);
@@ -334,10 +338,28 @@ export function App() {
         const st: SongStatus = await res.json();
         if (cancelled) return;
         setJobStatus(st);
+        setUploadedFiles((prev) =>
+          prev.map((f, idx) =>
+            idx === 0
+              ? {
+                  ...f,
+                  progress: st.progress,
+                  status:
+                    st.status === "done"
+                      ? ("completed" as const)
+                      : st.status === "error"
+                        ? ("error" as const)
+                        : ("uploading" as const),
+                  errorMessage: st.error || undefined,
+                }
+              : f
+          )
+        );
         if (st.status === "done") {
           window.clearInterval(timer);
           setActiveJobId(null);
           setIsUploadModalOpen(false);
+          setUploadedFiles([]);
           await fetchSongsList();
           await loadBackendSong(st.id);
         } else if (st.status === "error") {
@@ -379,6 +401,7 @@ export function App() {
       }
       
       setIsUploading(true);
+      setJobStatus({ id: "", status: "queued", stage: "queued", progress: 0, error: null });
       fetch("/api/songs", { method: "POST", body: form })
         .then(async (res) => {
           if (!res.ok) {
@@ -388,13 +411,10 @@ export function App() {
           const { id } = await res.json();
           setActiveJobId(id);
           setJobStatus({ id, status: "queued", stage: "queued", progress: 0, error: null });
-          // Update the file status
-          setUploadedFiles((prev) => prev.map((f) => 
-            f.id === newUploadedFiles[0].id ? { ...f, status: "completed" as const, progress: 100 } : f
-          ));
         })
         .catch((err) => {
           _setUiError(err instanceof Error ? err.message : "Upload failed");
+          setJobStatus(null);
           setUploadedFiles((prev) => prev.map((f) => 
             f.id === newUploadedFiles[0].id ? { ...f, status: "error" as const } : f
           ));
@@ -414,6 +434,50 @@ export function App() {
     setIsUploadModalOpen(false);
     setUploadedFiles([]);
   }, [isUploading, activeJobId]);
+
+  const handleConfirmDeleteSong = useCallback(async () => {
+    if (!deleteTarget || isDeletingSong) return;
+    setIsDeletingSong(true);
+    setDeleteError(null);
+    const targetId = deleteTarget.id;
+    const wasActive = song?.id === targetId;
+
+    if (wasActive) {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      }
+      setIsPlaying(false);
+      setLoopNoteId(null);
+      setLoopRegion(null);
+      setDragSelection(null);
+      dragSelectionRef.current = null;
+      setCurrentTime(0);
+      setDuration(0);
+      setSong(null);
+      await new Promise((resolve) => window.setTimeout(resolve, 80));
+    }
+
+    try {
+      const res = await fetch(`/api/songs/${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(
+          typeof errBody?.detail === "string" ? errBody.detail : `Delete failed (${res.status})`
+        );
+      }
+      setSongsList((prev) => prev.filter((item) => item.id !== targetId));
+      setDeleteTarget(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete song.");
+    } finally {
+      setIsDeletingSong(false);
+    }
+  }, [deleteTarget, isDeletingSong, song?.id]);
 
   const audioSrc = useMemo(() => {
     if (!song) return "";
@@ -1142,7 +1206,7 @@ export function App() {
       if (e.code === "Escape") {
         if (isUploadModalOpen || isSongsMenuOpen || isPlayerMenuOpen) {
           e.preventDefault();
-          setIsUploadModalOpen(false);
+          if (isUploadModalOpen) handleCloseUploadModal();
           setIsSongsMenuOpen(false);
           setIsPlayerMenuOpen(false);
           return;
@@ -1186,6 +1250,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     isUploadModalOpen,
+    handleCloseUploadModal,
     isSongsMenuOpen,
     isPlayerMenuOpen,
     togglePlay,
@@ -1453,33 +1518,60 @@ export function App() {
                   ) : (
                     filteredSongs.map((item: SongSummary) => {
                       const isSelected = song?.id === item.id;
+                      const isProcessingItem =
+                        item.id === activeJobId ||
+                        item.status === "queued" ||
+                        item.status === "processing";
                       return (
-                        <button
+                        <div
                           key={item.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          className={`popover-song-item ${isSelected ? "active" : ""}`}
-                          onClick={() => item.status === "done" && loadBackendSong(item.id)}
-                          disabled={item.status !== "done"}
+                          className={`popover-song-row ${isSelected ? "active" : ""}`}
                         >
-                          <div className="popover-song-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                              <path d="M9 18V5l12-2v13" />
-                              <circle cx="6" cy="18" r="3" />
-                              <circle cx="18" cy="16" r="3" />
-                            </svg>
-                          </div>
-                          <div className="popover-song-info">
-                            <span className="popover-song-title">{item.title}</span>
-                            <span className="popover-song-meta">
-                              {item.status === "done" ? `${item.duration.toFixed(1)}s` : item.status}
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            className={`popover-song-item ${isSelected ? "active" : ""}`}
+                            onClick={() => item.status === "done" && loadBackendSong(item.id)}
+                            disabled={item.status !== "done"}
+                          >
+                            <div className="popover-song-icon">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                                <path d="M9 18V5l12-2v13" />
+                                <circle cx="6" cy="18" r="3" />
+                                <circle cx="18" cy="16" r="3" />
+                              </svg>
+                            </div>
+                            <div className="popover-song-info">
+                              <span className="popover-song-title">{item.title}</span>
+                              <span className="popover-song-meta">
+                                {item.status === "done" ? `${item.duration.toFixed(1)}s` : item.status}
+                              </span>
+                            </div>
+                            <span className="popover-song-duration">
+                              {item.status === "done" ? formatTimeShort(item.duration) : ""}
                             </span>
-                          </div>
-                          <span className="popover-song-duration">
-                            {item.status === "done" ? formatTimeShort(item.duration) : ""}
-                          </span>
-                        </button>
+                          </button>
+                          <button
+                            type="button"
+                            className="popover-song-delete-btn"
+                            disabled={isProcessingItem}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteError(null);
+                              setDeleteTarget(item);
+                              setIsSongsMenuOpen(false);
+                            }}
+                            aria-label={`Delete ${item.title}`}
+                            title={
+                              isProcessingItem
+                                ? "Wait for processing to finish"
+                                : `Permanently delete ${item.title}`
+                            }
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </div>
                       );
                     })
                   )}
@@ -1499,7 +1591,10 @@ export function App() {
               className={`nav-upload-btn ${activeJobId ? "is-processing" : ""}`}
               onClick={() => {
                 _setUiError(null);
-                setUploadedFiles([]);
+                if (!isUploading && !activeJobId) {
+                  setUploadedFiles([]);
+                  setJobStatus(null);
+                }
                 setIsUploadModalOpen(true);
               }}
               aria-label="Upload Music"
@@ -2329,13 +2424,30 @@ export function App() {
         </div>
       </footer>
 
+      {/* Permanent Song Delete Confirmation Modal */}
+      <ConfirmDeleteModal
+        isOpen={deleteTarget !== null}
+        itemTitle={deleteTarget?.title ?? ""}
+        itemTypeLabel="Song"
+        detailsText="All separated audio stems (vocals, instrumental, bass), pitch curves, and analysis files for this song will be permanently deleted from disk."
+        isDeleting={isDeletingSong}
+        error={deleteError}
+        onCancel={() => {
+          if (!isDeletingSong) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={handleConfirmDeleteSong}
+      />
+
       {/* Upload Music Modal */}
       {isUploadModalOpen && (
         <div
           className="modal-backdrop"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !isUploading) {
-              setIsUploadModalOpen(false);
+            if (e.target === e.currentTarget) {
+              handleCloseUploadModal();
             }
           }}
         >
@@ -2351,6 +2463,8 @@ export function App() {
               onFileRemove={handleFileRemove}
               onClose={handleCloseUploadModal}
               hideDropZone={isUploading || !!activeJobId}
+              processingStatus={jobStatus}
+              processingError={_uiError}
             />
           </div>
         </div>

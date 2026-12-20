@@ -14,7 +14,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 
 from .chords_service import analyze_chords_file
-from .http_utils import range_audio_response
+from .http_utils import range_audio_response, safe_rmtree
 
 ALLOWED_CHORD_AUDIO_EXTENSIONS = {
     ".mp3",
@@ -137,5 +137,14 @@ def create_chords_router(
         if not audio_file.exists():
             raise HTTPException(status_code=404, detail=f"Audio not found for chord analysis {safe_id!r}.")
         return range_audio_response(audio_file, request.headers.get("range"))
+
+    @router.delete("/{chord_id}")
+    def delete_chord_analysis(chord_id: str):
+        safe_id = _validate_chord_id(chord_id)
+        job_dir = (resolved_dir / safe_id).resolve()
+        if job_dir.parent != resolved_dir or not job_dir.is_dir():
+            raise HTTPException(status_code=404, detail=f"Chord analysis {safe_id!r} not found.")
+        safe_rmtree(job_dir)
+        return {"deleted": safe_id}
 
     return router

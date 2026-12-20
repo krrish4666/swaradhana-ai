@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import threading
 import uuid
 from contextlib import asynccontextmanager
@@ -22,10 +23,18 @@ from .chords_api import create_chords_router
 from .config import DEFAULT_SEPARATION_MODEL, PipelineConfig
 from .http_utils import atomic_write_json as _atomic_write_json
 from .http_utils import range_audio_response as _range_audio_response
+from .http_utils import safe_rmtree as _safe_rmtree
 from .pipeline import run_pipeline
 
 ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".flac", ".m4a", ".ogg"}
 ALLOWED_TRACKS = {"original", "vocals", "instrumental"}
+SONG_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+
+
+def _validate_song_id(song_id: str) -> str:
+    if not SONG_ID_RE.match(song_id):
+        raise HTTPException(status_code=400, detail="Invalid song id.")
+    return song_id
 
 
 class SongPatch(BaseModel):
@@ -238,6 +247,26 @@ def create_app(
         if not audio_file.exists():
             raise HTTPException(status_code=404, detail=f"Track {track!r} not found for {song_id!r}.")
         return _range_audio_response(audio_file, request.headers.get("range"))
+
+    @app.delete("/api/songs/{song_id}")
+    def delete_song(song_id: str):
+        safe_id = _validate_song_id(song_id)
+        with jobs_lock:
+            state = jobs_state.get(safe_id)
+            if state and state.get("status") in ("queued", "processing"):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Cannot delete a song while it is currently processing.",
+                )
+
+        song_dir = (resolved_songs_dir / safe_id).resolve()
+        if song_dir.parent != resolved_songs_dir or not song_dir.is_dir():
+            raise HTTPException(status_code=404, detail=f"Song {safe_id!r} not found.")
+
+        _safe_rmtree(song_dir)
+        with jobs_lock:
+            jobs_state.pop(safe_id, None)
+        return {"deleted": safe_id}
 
     app.include_router(
         create_chords_router(chords_dir=chords_dir, analyzer=chords_analyzer)

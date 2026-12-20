@@ -107,3 +107,13 @@ def test_upload_status_get_patch_and_range_audio(tmp_path):
 
         r_bad = client.get(f"/api/songs/{song_id}/audio?track=invalid")
         assert r_bad.status_code == 400
+
+        # Permanent DELETE removes song folder, stems, and song.json
+        assert client.delete("/api/songs/bad!id").status_code == 400
+        assert client.delete("/api/songs/missing1").status_code == 404
+        del_res = client.delete(f"/api/songs/{song_id}")
+        assert del_res.status_code == 200
+        assert del_res.json() == {"deleted": song_id}
+        assert not (songs_dir / song_id).exists()
+        assert client.get(f"/api/songs/{song_id}").status_code == 404
+        assert client.get("/api/songs").json() == {"songs": []}

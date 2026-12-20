@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -20,16 +22,39 @@ def atomic_write_json(path: Path, data: Any) -> None:
     tmp.replace(path)
 
 
-def _iter_file_range(path: Path, start: int, end: int, chunk_size: int = 65536):
-    with open(path, "rb") as fh:
-        fh.seek(start)
-        remaining = end - start + 1
-        while remaining > 0:
-            chunk = fh.read(min(chunk_size, remaining))
-            if not chunk:
-                break
-            remaining -= len(chunk)
-            yield chunk
+def safe_rmtree(path: Path, retries: int = 15, delay_s: float = 0.05) -> None:
+    """Remove a directory tree, retrying brief Windows locks from closing audio streams."""
+    last_exc: PermissionError | None = None
+    for attempt in range(retries):
+        try:
+            shutil.rmtree(path)
+            return
+        except PermissionError as exc:
+            last_exc = exc
+            if attempt + 1 < retries:
+                time.sleep(delay_s)
+    raise HTTPException(
+        status_code=409,
+        detail="Audio file is currently in use. Pause playback and try deleting again.",
+    ) from last_exc
+
+
+def _iter_file_range(path: Path, start: int, end: int, chunk_size: int = 262144):
+    offset = start
+    remaining = end - start + 1
+    while remaining > 0:
+        to_read = min(chunk_size, remaining)
+        try:
+            with open(path, "rb") as fh:
+                fh.seek(offset)
+                chunk = fh.read(to_read)
+        except FileNotFoundError:
+            break
+        if not chunk:
+            break
+        offset += len(chunk)
+        remaining -= len(chunk)
+        yield chunk
 
 
 def range_audio_response(path: Path, range_header: str | None) -> StreamingResponse:

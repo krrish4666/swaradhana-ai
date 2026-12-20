@@ -167,6 +167,8 @@ def test_chords_api_analyze_list_get_and_range_audio(tmp_path):
         # Validation guards
         assert client.get("/api/chords/bad!id").status_code == 400
         assert client.get("/api/chords/missing1").status_code == 404
+        assert client.delete("/api/chords/bad!id").status_code == 400
+        assert client.delete("/api/chords/missing1").status_code == 404
         assert client.post(
             "/api/chords/analyze",
             files={"audio": ("bad.txt", b"hello", "text/plain")},
@@ -174,3 +176,11 @@ def test_chords_api_analyze_list_get_and_range_audio(tmp_path):
 
         # Existing /api/songs remains unaffected and empty
         assert client.get("/api/songs").json() == {"songs": []}
+
+        # Permanent DELETE removes chord analysis directory and audio
+        del_res = client.delete(f"/api/chords/{chord_id}")
+        assert del_res.status_code == 200
+        assert del_res.json() == {"deleted": chord_id}
+        assert not (chords_dir / chord_id).exists()
+        assert client.get(f"/api/chords/{chord_id}").status_code == 404
+        assert client.get("/api/chords").json() == {"analyses": []}
