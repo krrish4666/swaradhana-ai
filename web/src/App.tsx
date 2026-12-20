@@ -364,7 +364,7 @@ export function App() {
       progress: 0,
       status: "uploading" as const,
     }));
-    setUploadedFiles((prev) => [...prev, ...newUploadedFiles]);
+    setUploadedFiles(newUploadedFiles);
     
     // Auto-upload the first file if no job is active
     if (!activeJobId && !isUploading && files.length > 0) {
@@ -410,9 +410,10 @@ export function App() {
   }, []);
 
   const handleCloseUploadModal = useCallback(() => {
+    if (isUploading || !!activeJobId) return;
     setIsUploadModalOpen(false);
     setUploadedFiles([]);
-  }, []);
+  }, [isUploading, activeJobId]);
 
   const audioSrc = useMemo(() => {
     if (!song) return "";
@@ -1498,6 +1499,7 @@ export function App() {
               className={`nav-upload-btn ${activeJobId ? "is-processing" : ""}`}
               onClick={() => {
                 _setUiError(null);
+                setUploadedFiles([]);
                 setIsUploadModalOpen(true);
               }}
               aria-label="Upload Music"
@@ -2348,6 +2350,7 @@ export function App() {
               onFilesChange={handleFilesChange}
               onFileRemove={handleFileRemove}
               onClose={handleCloseUploadModal}
+              hideDropZone={isUploading || !!activeJobId}
             />
           </div>
         </div>

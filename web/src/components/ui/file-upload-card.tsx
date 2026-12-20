@@ -1,5 +1,5 @@
 import * as React from "react";
-import { UploadCloud, X, CheckCircle2, Trash2, AlertCircle } from "lucide-react";
+import { UploadCloud, X, CheckCircle2, Trash2, AlertCircle, Loader2 } from "lucide-react";
 import { motion, AnimatePresence, type HTMLMotionProps } from "framer-motion";
 
 import { cn } from "@/lib/utils";
@@ -36,6 +36,7 @@ interface FileUploadCardProps
   onClose?: () => void;
   onConfirm?: (readyFiles: UploadedFile[]) => void;
   confirmLabel?: string;
+  hideDropZone?: boolean;
 }
 
 function getFormatBadge(file: File): string {
@@ -72,6 +73,7 @@ export const FileUploadCard = React.forwardRef<HTMLDivElement, FileUploadCardPro
       onClose,
       onConfirm,
       confirmLabel = "Use file",
+      hideDropZone = false,
       ...props
     },
     ref
@@ -201,49 +203,71 @@ export const FileUploadCard = React.forwardRef<HTMLDivElement, FileUploadCardPro
 
         {/* Body */}
         <div className="space-y-4 p-6">
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Choose a file or drag and drop it here"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                triggerFileSelect();
-              }
-            }}
-            onDragEnter={handleDragEnter}
-            onDragLeave={handleDragLeave}
-            onDragOver={handleDragOver}
-            onDrop={handleDrop}
-            onClick={triggerFileSelect}
-            className={cn(
-              "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354f52]",
-              isDragging
-                ? "border-[#354f52] bg-[#354f52]/10"
-                : "border-black/20 bg-white/65 hover:border-[#354f52]/60 hover:bg-white/90"
-            )}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".jpg,.jpeg,.png,.pdf,.mp4,.mp3,image/jpeg,image/png,application/pdf,video/mp4,audio/mpeg"
-              className="hidden"
-              onChange={handleFileSelect}
-            />
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/5 text-[#354f52]">
-              <UploadCloud className="h-5 w-5" />
+          {!hideDropZone ? (
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Choose a file or drag and drop it here"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  triggerFileSelect();
+                }
+              }}
+              onDragEnter={handleDragEnter}
+              onDragLeave={handleDragLeave}
+              onDragOver={handleDragOver}
+              onDrop={handleDrop}
+              onClick={triggerFileSelect}
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354f52]",
+                isDragging
+                  ? "border-[#354f52] bg-[#354f52]/10"
+                  : "border-black/20 bg-white/65 hover:border-[#354f52]/60 hover:bg-white/90"
+              )}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".jpg,.jpeg,.png,.pdf,.mp4,.mp3,image/jpeg,image/png,application/pdf,video/mp4,audio/mpeg"
+                className="hidden"
+                onChange={handleFileSelect}
+              />
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/5 text-[#354f52]">
+                <UploadCloud className="h-5 w-5" />
+              </div>
+              <p className="text-sm font-medium text-black/90">
+                Drag &amp; drop files here, or{" "}
+                <span className="font-semibold text-[#354f52] underline underline-offset-4">
+                  Browse files
+                </span>
+              </p>
+              <p className="mt-1.5 text-xs text-black/55">
+                JPEG, PNG, PDF, MP4, and MP3 · Up to 50 MB
+              </p>
             </div>
-            <p className="text-sm font-medium text-black/90">
-              Drag &amp; drop files here, or{" "}
-              <span className="font-semibold text-[#354f52] underline underline-offset-4">
-                Browse files
-              </span>
-            </p>
-            <p className="mt-1.5 text-xs text-black/55">
-              JPEG, PNG, PDF, MP4, and MP3 · Up to 50 MB
-            </p>
-          </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-6 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#734b34]/10 text-[#734b34] mb-4 animate-pulse">
+                <Loader2 className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-black/90 mb-2">
+                Processing your audio…
+              </p>
+              {files.length > 0 && (
+                <div className="w-full max-w-md">
+                  <p className="text-xs font-medium text-black/60 mb-1 truncate">
+                    {files[0].file.name}
+                  </p>
+                  <Progress value={files[0].progress} className="h-2" />
+                  <p className="text-xs text-black/50 mt-1">
+                    {Math.round(files[0].progress)}%
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {validationError && (
             <div
