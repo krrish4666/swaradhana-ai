@@ -138,6 +138,11 @@ export function ChordFinderPage() {
       lastActiveIdxRef.current = -1;
       setCurrentTime(0);
       setIsPlaying(false);
+      setSelectedFile(null);
+      setTitleInput("");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       await fetchHistory();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chord analysis failed.");
@@ -281,6 +286,129 @@ export function ChordFinderPage() {
     return history.filter((item) => item.title.toLowerCase().includes(q));
   }, [history, searchQuery]);
 
+  const hasSidebar = Boolean(analysis) || history.length > 0;
+
+  const uploadCard = (
+    <div className="cf-card cf-upload-card">
+      <h1 className="cf-title">AI Chord Finder</h1>
+      <p className="cf-subtitle">
+        Upload any song (MP3, WAV, M4A, FLAC, OGG) to detect chords, transpose keys, and
+        preview Guitar &amp; Keyboard voicings.
+      </p>
+
+      <div
+        className={`cf-dropzone ${dragOver ? "drag-over" : ""}`}
+        onClick={() => fileInputRef.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          const f = e.dataTransfer.files?.[0];
+          if (f) {
+            setSelectedFile(f);
+            if (!titleInput) setTitleInput(f.name.replace(/\.[^.]+$/, ""));
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".mp3,.wav,.flac,.m4a,.ogg,.opus,.aac,.wma,.webm,.mp4,audio/*"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) {
+              setSelectedFile(f);
+              if (!titleInput) setTitleInput(f.name.replace(/\.[^.]+$/, ""));
+            }
+          }}
+        />
+        <div className="cf-dropzone-title">
+          {selectedFile ? selectedFile.name : "Choose or drop an audio file"}
+        </div>
+        <div className="cf-dropzone-hint">Up to 30 MB · 8 minutes max</div>
+      </div>
+
+      <div className="cf-field">
+        <label className="cf-label" htmlFor="cf-song-title">
+          Song Title (optional)
+        </label>
+        <input
+          id="cf-song-title"
+          className="cf-input"
+          type="text"
+          value={titleInput}
+          onChange={(e) => setTitleInput(e.target.value)}
+          placeholder="e.g. Chahat"
+        />
+      </div>
+
+      <button
+        type="button"
+        className="cf-btn cf-btn-primary"
+        disabled={!selectedFile || loading}
+        onClick={handleAnalyze}
+      >
+        {loading ? "Detecting Chords..." : "Detect Chords"}
+      </button>
+
+      {error && <div className="cf-error">{error}</div>}
+    </div>
+  );
+
+  const analyzedSongsCard = (
+    <div className="cf-card">
+      <h2 className="cf-title">Analyzed Songs</h2>
+      {history.length === 0 ? (
+        <p className="cf-subtitle">No chord analyses saved yet.</p>
+      ) : filteredHistory.length === 0 ? (
+        <p className="cf-subtitle">No songs matching &ldquo;{searchQuery}&rdquo;.</p>
+      ) : (
+        <div className="cf-history-list">
+          {filteredHistory.map((item) => (
+            <div
+              key={item.id}
+              className={`cf-history-row ${analysis?.id === item.id ? "active" : ""}`}
+            >
+              <button
+                type="button"
+                className={`cf-history-item ${analysis?.id === item.id ? "active" : ""}`}
+                onClick={() => loadAnalysis(item.id)}
+              >
+                <span className="cf-history-name">{item.title}</span>
+                <span className="cf-history-meta">{item.chord_count} chords</span>
+              </button>
+              <button
+                type="button"
+                className="cf-history-delete-btn"
+                onClick={() => {
+                  setDeleteError(null);
+                  setDeleteTarget(item);
+                }}
+                aria-label={`Delete ${item.title}`}
+                title={`Permanently delete ${item.title}`}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="app-shell">
       {/* Top Navbar */}
@@ -368,131 +496,17 @@ export function ChordFinderPage() {
         </div>
       </header>
 
-      <div className="cf-grid">
-        <aside className="cf-sidebar">
-          <div className="cf-card">
-            <h1 className="cf-title">AI Chord Finder</h1>
-            <p className="cf-subtitle">
-              Upload any song (MP3, WAV, M4A, FLAC, OGG) to detect chords, transpose keys, and
-              preview Guitar &amp; Keyboard voicings.
-            </p>
-
-            <div
-              className={`cf-dropzone ${dragOver ? "drag-over" : ""}`}
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragOver(true);
-              }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragOver(false);
-                const f = e.dataTransfer.files?.[0];
-                if (f) {
-                  setSelectedFile(f);
-                  if (!titleInput) setTitleInput(f.name.replace(/\.[^.]+$/, ""));
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".mp3,.wav,.flac,.m4a,.ogg,.opus,.aac,.wma,.webm,.mp4,audio/*"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    setSelectedFile(f);
-                    if (!titleInput) setTitleInput(f.name.replace(/\.[^.]+$/, ""));
-                  }
-                }}
-              />
-              <div className="cf-dropzone-title">
-                {selectedFile ? selectedFile.name : "Choose or drop an audio file"}
-              </div>
-              <div className="cf-dropzone-hint">Up to 30 MB · 8 minutes max</div>
-            </div>
-
-            <div className="cf-field">
-              <label className="cf-label" htmlFor="cf-song-title">
-                Song Title (optional)
-              </label>
-              <input
-                id="cf-song-title"
-                className="cf-input"
-                type="text"
-                value={titleInput}
-                onChange={(e) => setTitleInput(e.target.value)}
-                placeholder="e.g. Chahat"
-              />
-            </div>
-
-            <button
-              type="button"
-              className="cf-btn cf-btn-primary"
-              disabled={!selectedFile || loading}
-              onClick={handleAnalyze}
-            >
-              {loading ? "Detecting Chords..." : "Detect Chords"}
-            </button>
-
-            {error && <div className="cf-error">{error}</div>}
-          </div>
-
-          <div className="cf-card">
-            <h2 className="cf-title">Analyzed Songs</h2>
-            {history.length === 0 ? (
-              <p className="cf-subtitle">No chord analyses saved yet.</p>
-            ) : filteredHistory.length === 0 ? (
-              <p className="cf-subtitle">No songs matching &ldquo;{searchQuery}&rdquo;.</p>
-            ) : (
-              <div className="cf-history-list">
-                {filteredHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`cf-history-row ${analysis?.id === item.id ? "active" : ""}`}
-                  >
-                    <button
-                      type="button"
-                      className={`cf-history-item ${analysis?.id === item.id ? "active" : ""}`}
-                      onClick={() => loadAnalysis(item.id)}
-                    >
-                      <span className="cf-history-name">{item.title}</span>
-                      <span className="cf-history-meta">{item.chord_count} chords</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="cf-history-delete-btn"
-                      onClick={() => {
-                        setDeleteError(null);
-                        setDeleteTarget(item);
-                      }}
-                      aria-label={`Delete ${item.title}`}
-                      title={`Permanently delete ${item.title}`}
-                    >
-                      <Trash2 size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </aside>
+      <div className={hasSidebar ? "cf-grid" : "cf-grid cf-grid-centered"}>
+        {hasSidebar && (
+          <aside className="cf-sidebar">
+            {analysis && uploadCard}
+            {analyzedSongsCard}
+          </aside>
+        )}
 
         <main className="cf-workspace">
           {!analysis ? (
-            <div className="cf-card cf-empty">
-              <p>Upload an audio file or pick a previously analyzed song to launch the Chord Player.</p>
-            </div>
+            <div className="cf-empty-upload-wrap">{uploadCard}</div>
           ) : (
             <>
               <section className="cf-card">

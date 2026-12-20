@@ -209,6 +209,10 @@ body,
   padding-bottom: 28px;
 }
 
+.cf-grid.cf-grid-centered {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 900px) {
   .cf-grid {
     grid-template-columns: 1fr;
@@ -439,6 +443,40 @@ body,
   padding: 56px 24px;
   text-align: center;
   color: var(--text-secondary);
+}
+
+.cf-empty-upload-wrap {
+  width: 100%;
+  max-width: 560px;
+  margin: 24px auto 0;
+}
+
+.cf-empty-upload-wrap .cf-upload-card {
+  padding: 24px;
+}
+
+.cf-empty-upload-wrap .cf-title {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+
+.cf-empty-upload-wrap .cf-subtitle {
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.cf-empty-upload-wrap .cf-dropzone {
+  padding: 32px 18px;
+}
+
+.cf-empty-upload-wrap .cf-dropzone-title {
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .cf-empty-upload-wrap {
+    margin-top: 8px;
+  }
 }
 
 .cf-song-header {
