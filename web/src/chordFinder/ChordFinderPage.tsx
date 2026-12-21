@@ -298,7 +298,6 @@ export function ChordFinderPage() {
 
       <div
         className={`cf-dropzone ${dragOver ? "drag-over" : ""}`}
-        onClick={() => fileInputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
@@ -306,6 +305,7 @@ export function ChordFinderPage() {
         onDragLeave={() => setDragOver(false)}
         onDrop={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           setDragOver(false);
           const f = e.dataTransfer.files?.[0];
           if (f) {
@@ -313,20 +313,13 @@ export function ChordFinderPage() {
             if (!titleInput) setTitleInput(f.name.replace(/\.[^.]+$/, ""));
           }
         }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            fileInputRef.current?.click();
-          }
-        }}
       >
         <input
           ref={fileInputRef}
           type="file"
           accept=".mp3,.wav,.flac,.m4a,.ogg,.opus,.aac,.wma,.webm,.mp4,audio/*"
-          hidden
+          aria-label="Choose or drop an audio file"
+          className="cf-dropzone-input"
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) {

@@ -3,9 +3,17 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import soundfile as sf
+
+
+def _subprocess_kwargs() -> dict[str, int]:
+    """Hide flashing console windows when spawning ffmpeg/ffprobe on Windows."""
+    if sys.platform == "win32":
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+    return {}
 
 
 def probe_duration_seconds(input_path: Path) -> float | None:
@@ -21,7 +29,7 @@ def probe_duration_seconds(input_path: Path) -> float | None:
         str(input_path),
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        res = subprocess.run(cmd, capture_output=True, text=True, check=True, **_subprocess_kwargs())
     except (subprocess.CalledProcessError, FileNotFoundError):
         return None
     try:
@@ -76,7 +84,7 @@ def normalize_audio(
         str(out_wav),
     ]
     try:
-        subprocess.run(cmd, capture_output=True, text=True, check=True)
+        subprocess.run(cmd, capture_output=True, text=True, check=True, **_subprocess_kwargs())
     except FileNotFoundError as exc:
         raise RuntimeError("ffmpeg not found in PATH.") from exc
     except subprocess.CalledProcessError as exc:

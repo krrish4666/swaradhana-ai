@@ -117,7 +117,6 @@ export const FileUploadCard = React.forwardRef<HTMLDivElement, FileUploadCardPro
   ) => {
     const [isDragging, setIsDragging] = React.useState(false);
     const [validationError, setValidationError] = React.useState<string | null>(null);
-    const fileInputRef = React.useRef<HTMLInputElement>(null);
 
     const dragDepthRef = React.useRef(0);
 
@@ -177,8 +176,6 @@ export const FileUploadCard = React.forwardRef<HTMLDivElement, FileUploadCardPro
       handleIncomingFiles(selectedFiles);
       e.target.value = "";
     };
-
-    const triggerFileSelect = () => fileInputRef.current?.click();
 
     const formatFileSize = (bytes: number) => {
       if (bytes === 0) return "0 KB";
@@ -258,44 +255,34 @@ export const FileUploadCard = React.forwardRef<HTMLDivElement, FileUploadCardPro
         <div className="space-y-4 p-6">
           {!hideDropZone ? (
             <div
-              role="button"
-              tabIndex={0}
-              aria-label="Choose a file or drag and drop it here"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  triggerFileSelect();
-                }
-              }}
               onDragEnter={handleDragEnter}
               onDragLeave={handleDragLeave}
               onDragOver={handleDragOver}
               onDrop={handleDrop}
-              onClick={triggerFileSelect}
               className={cn(
-                "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--upload-teal)]",
+                "relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed px-6 py-8 text-center transition-colors duration-150 focus-within:ring-2 focus-within:ring-[var(--upload-teal)]",
                 isDragging
                   ? "border-[var(--upload-teal)] bg-[var(--upload-surface-hover)]"
                   : "border-[var(--upload-border-dashed)] bg-[var(--upload-surface)] hover:border-[var(--upload-teal)] hover:bg-[var(--upload-surface-hover)]"
               )}
             >
               <input
-                ref={fileInputRef}
                 type="file"
                 accept=".mp3,.wav,.flac,.m4a,.ogg,audio/*"
-                className="hidden"
+                aria-label="Choose a file or drag and drop it here"
+                className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                 onChange={handleFileSelect}
               />
-              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--upload-border)] bg-[var(--upload-badge-bg)] text-[var(--upload-teal)]">
+              <div className="pointer-events-none mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--upload-border)] bg-[var(--upload-badge-bg)] text-[var(--upload-teal)]">
                 <UploadCloud className="h-5 w-5" />
               </div>
-              <p className="text-sm font-medium text-[var(--upload-text)]">
+              <p className="pointer-events-none text-sm font-medium text-[var(--upload-text)]">
                 Drag &amp; drop an audio file here, or{" "}
                 <span className="font-semibold text-[var(--upload-teal)] underline underline-offset-4">
                   Browse files
                 </span>
               </p>
-              <p className="mt-1.5 text-xs text-[var(--upload-text-muted)]">
+              <p className="pointer-events-none mt-1.5 text-xs text-[var(--upload-text-muted)]">
                 MP3, WAV, FLAC, M4A, and OGG · Up to 50 MB
               </p>
             </div>

@@ -306,9 +306,21 @@ def create_app(
                 media_type=resp.headers.get("content-type"),
             )
     else:
-        dist_path = web_dist_dir or (Path(__file__).resolve().parent.parent / "web" / "dist")
+        dist_path = (
+            Path(web_dist_dir).resolve()
+            if web_dist_dir is not None
+            else (Path(__file__).resolve().parent.parent / "web" / "dist")
+        )
         if dist_path.exists():
-            app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="web")
+            class _NoCacheHTMLStaticFiles(StaticFiles):
+                async def get_response(self, path: str, scope):
+                    response = await super().get_response(path, scope)
+                    content_type = response.headers.get("content-type", "")
+                    if "text/html" in content_type or path == "" or path.endswith(".html"):
+                        response.headers["Cache-Control"] = "no-store"
+                    return response
+
+            app.mount("/", _NoCacheHTMLStaticFiles(directory=str(dist_path), html=True), name="web")
 
     return app
 
