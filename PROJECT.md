@@ -1,6 +1,6 @@
 # PROJECT.md — Architecture & Codebase Autopsy
 
-This document is a complete technical onboarding guide to **Swaradhana AI**. It maps every directory, service, pipeline stage, model, API endpoint, frontend module, data schema, and test suite as implemented for local development.
+This document is a complete technical onboarding guide to **Swaradhana AI**. It maps every directory, service, pipeline stage, model, API endpoint, frontend module, desktop packaging layer, data schema, and test suite as implemented for local development and the offline Windows desktop release.
 
 ---
 
@@ -9,7 +9,7 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 1. **Two Independent Musical Services Under One Roof:**
    - **Note Visualiser (`/note-visualiser.html`):** Focuses on vocal pitch extraction, stem separation, tonic (`Sa`) detection, and Hindustani/Western melodic visualization. No lyrics input or forced alignment.
    - **Chord Finder (`/chord-finder.html`):** Runs an independent full-mix chord recognition pipeline (`BTC-ISMIR19`), avoiding stem-separation overhead (~1–3 s on CPU), with its own FastAPI router (`/api/chords/*`), storage (`chords_jobs/`), and Guitar/Keyboard SVG diagram engine.
-   - Both services are linked from a unified dark **HomePage** (`/`, `web/index.html`).
+   - Both services are linked from a unified Light/Dark themed **HomePage** (`/`, `web/index.html`) and can run either in a browser or inside the standalone offline Windows desktop shell (`launcher.py` / `pywebview` Edge WebView2).
 2. **Honest Underlying Data (`song.json`), Expressive Visual Shaping (`pitchShape.ts`):**
    - `backend/pipeline.py` **never snaps or alters sung pitch frequencies to a scale or raag**. `song.json` records true RMVPE F0 measurements (`curve.hz`) and raw segmented note medians (`notes[].hz`).
    - Visual readability enhancements—locking drift onto intended swara grid lines, murki punch dots, tapered vibrato ripples, rounded S-curves, and subtle organic motion on held notes—run deterministically in `web/src/pitchShape.ts` so visual heuristics can be iterated without re-running audio ML stages.
@@ -25,6 +25,9 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 
 ```text
 .
+├── .github/
+│   └── workflows/
+│       └── deploy-pages.yml # GitHub Actions workflow deploying landingpage/ to GitHub Pages
 ├── backend/
 │   ├── __init__.py
 │   ├── __main__.py        # Allows `python -m backend`
@@ -44,6 +47,14 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 │   ├── chords_service.py  # BTC CQT extraction, overlapping window blend & Viterbi HMM
 │   ├── chords_api.py      # Standalone FastAPI APIRouter (`/api/chords/*`)
 │   └── api.py             # Main FastAPI app (`/api/songs/*`, mounts chords_router + web/dist)
+├── docs/
+│   └── assets/              # 6 Light Mode showcase screenshots embedded in README.md
+├── installer/
+│   └── swaradhana.iss       # Inno Setup 6 script producing dist/installer/SwaradhanaAI-Setup.exe
+├── landingpage/
+│   ├── index.html           # Standalone GitHub Pages landing page (direct links to v1.0.0 release)
+│   ├── sound.mp3            # Local Tanpura drone recording for landingpage audio preview
+│   └── .nojekyll            # Disables Jekyll processing on GitHub Pages
 ├── tests/
 │   ├── test_m1_pipeline.py  # Unit & synthetic tone RMVPE end-to-end tests (8 tests)
 │   ├── test_m2_api.py       # Note Visualiser API upload/poll/patch/HTTP-206 tests (1 test)
@@ -82,8 +93,12 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 │           ├── chordUtils.test.ts    # Vitest tests for transpose, simplify, capo & binary search
 │           └── chordDiagrams.test.ts # Vitest tests verifying 29 chord voicings, aliases & SVGs
 ├── .gitignore
+├── icon.ico                 # Multi-resolution app & installer icon (16×16..256×256)
+├── launcher.py              # Desktop shell entrypoint (pywebview Edge WebView2 + Uvicorn)
 ├── pyproject.toml           # Pytest pythonpath & testpaths config
 ├── requirements-cpu.txt     # Pinned CPU runtime dependencies
+├── requirements-desktop.txt # Desktop shell dependency (`pywebview>=5.0`)
+├── swaradhana.spec          # PyInstaller `--onedir` offline Windows bundle spec
 ├── README.md
 └── PROJECT.md
 ```
@@ -104,6 +119,7 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 ### Stage 1 — `backend/normalize.py`
 - `probe_duration_seconds()` runs `ffprobe` first to reject tracks longer than `max_duration_s` before decoding.
 - `normalize_audio()` uses `ffmpeg` to decode any MP3/WAV/FLAC/M4A/OGG into stereo `16-bit PCM` WAV at `44100 Hz` (`songs/<id>/original.wav`).
+- Both subprocess calls pass `_subprocess_kwargs()` (`creationflags=subprocess.CREATE_NO_WINDOW` on `win32`) so packaged `--noconsole` Windows runs never flash CMD windows.
 
 ### Stage 2 — `backend/separate.py`
 - Uses `audio_separator.separator.Separator` caching checkpoints in `<model_cache_dir>/audio-separator/`.
@@ -152,9 +168,12 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 
 ---
 
-## 5. API & Backend Server (`backend/api.py`, `backend/chords_api.py`)
+## 5. API & Backend Server (`backend/api.py`, `backend/chords_api.py`, `backend/http_utils.py`)
 
-`create_app(songs_dir, pipeline_runner, web_dist_dir, chords_dir, chords_analyzer)` builds the FastAPI application:
+`create_app(songs_dir, pipeline_runner, web_dist_dir, chords_dir, chords_analyzer, dev_mode)` builds the FastAPI application:
+
+- **HTTP Byte-Range & Deletion Resilience (`backend/http_utils.py`):** `_iter_file_range()` opens and closes the WAV handle per `256 KiB` chunk instead of holding open file descriptors while HTML5 `<audio>` is paused, and `safe_rmtree()` retries transient Windows `PermissionError` locks before returning HTTP `409`.
+- **Dev Proxy vs. Static Serving:** When `SARGAM_DEV_MODE=1` (`dev_mode=True`), non-`/api/*` requests proxy to `VITE_DEV_SERVER` (`http://127.0.0.1:5173`) via `httpx.AsyncClient`. Otherwise, `create_app()` resolves `web_dist_dir` (defaulting to `web/dist`) and mounts `_NoCacheHTMLStaticFiles` (`StaticFiles` subclass setting `Cache-Control: no-store` on HTML / `/` responses so WebView2 never serves stale HTML across upgrades).
 
 ### Note Visualiser Endpoints (`backend/api.py`)
 | Endpoint | Behavior |
@@ -186,10 +205,10 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 ## 6. Frontend Architecture (`web/src/`)
 
 ### HomePage (`web/src/home/HomePage.tsx`)
-- Maintains Swaradhana AI's dark palette (`#000000` / `#121212` / `#181818` / `#1db954` / `#fb7185` / `#38bdf8`) with classical tanpura resonance rings, Western 5-line musical staff, pitch contour motif, Devanagari ↔ Western note chips, and dual launch cards querying `/api/songs` and `/api/chords` counts.
+- Features Light and Dark themes (`data-theme` persisted via `localStorage` key `swaradhana-theme`) with classical tanpura resonance rings, Western 5-line musical staff, pitch contour motif, Devanagari ↔ Western note chips, and dual launch cards querying `/api/songs` and `/api/chords` counts.
 
 ### Note Visualiser (`web/src/App.tsx`, `music.ts`, `pitchShape.ts`, `canvasRenderer.ts`)
-- **Top Navigation Bar, Themes & Modals (`App.tsx`, `styles.css`, `file-upload-card.tsx`, `confirm-delete-modal.tsx`):** Brand link (`Swaradhana AI` → `/`), service tabs, persistent search input, Light/Dark (`data-theme`) toggle synced via `localStorage`, **Processed Songs** popover with permanent dustbin deletion (`DELETE /api/songs/{id}` + `ConfirmDeleteModal`), and **FileUploadCard** upload modal showing an animated circular progress ring, `%` bar, and 6-step backend stage timeline (`POST /api/songs`, polling `/status` every `500 ms`).
+- **Top Navigation Bar, Themes & Modals (`App.tsx`, `styles.css`, `file-upload-card.tsx`, `confirm-delete-modal.tsx`):** Brand link (`Swaradhana AI` → `/`), service tabs, persistent search input, Light/Dark (`data-theme`) toggle synced via `localStorage`, **Processed Songs** popover with permanent dustbin deletion (`DELETE /api/songs/{id}` + `ConfirmDeleteModal`), and **FileUploadCard** upload modal showing an animated circular progress ring, `%` bar, and 6-step backend stage timeline (`POST /api/songs`, polling `/status` every `500 ms`). Its dropzone uses a stretched native `<input type="file">` overlay (`opacity: 0; position: absolute; inset: 0;`) rather than a `hidden` input + `.click()` so clicking "Browse files" works natively in Edge WebView2 (`pywebview`) as well as standard browsers.
 - **Zoomable Scrollable Timeline:** Virtual horizontal timeline (`25`–`320 px/s`, default `90 px/s`) paired with sticky DOM **Devanagari Left Y-Axis** and **Western Right Y-Axis** (`ROW_HEIGHT = 32 px`) with active/pitched row highlights.
 - **Visual Pitch Shaping (`pitchShape.ts`) & 1-to-1 Note Sync (`App.tsx`, `canvasRenderer.ts`):** Theme-aware pitch canvas; light 3-frame filter, pitch hysteresis (`> 0.72 st` over `40 ms` or `> 1.15 st` over `20 ms`), murki punch dots (`dur <= 160 ms`), periodic vibrato detection (`3.2–9.5 Hz`, `rms >= 0.13 st`), quintic smootherstep S-curves, and non-overlapping floating swara labels. `extractShapedNotes()` maps each `ShapedAnchor`/`ShapedDot` 1-to-1 (unique `a1`, `a2`, ... IDs) into `displayNotes` so rapid murkis appear in the Swara strip, trigger Y-axis/grid glows, and loop individually via nearest-hitbox distance selection.
 - **Custom A–B Region Loop (`canvasRenderer.ts`, `App.tsx`):** `Shift + Drag` or the `A–B Loop` toggle selects any `TimeRange` (`>= 0.15 s`) with `7 px` draggable edge handles, live timestamp badge, `.loop-region-pill` clear control, walnut/copper `.is-region-looped` strip chips, and seamless RAF wrap/seek enforcement.
@@ -198,11 +217,29 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 ### Chord Finder (`web/src/chordFinder/`)
 - **`chordUtils.ts`:** `transposeChord()` (`-11..+11`), `simplifyChord()`, `findOptimalCapo()` (`0..7` maximizing open chords), `computeDifficulty()`, and $O(\log n)$ `findActiveChordIndex()`.
 - **`chordDiagrams.ts`:** Algorithmic `216`-chord + `90`-alias dictionary (`12` roots × `18` qualities), `20` open voicings, CAGED movable E/A barre shapes, `18` hand-crafted + algorithmic slash-chord voicings, and inline SVG renderers (`renderGuitarSVG`, `renderKeyboardSVG`).
-- **`ChordFinderPage.tsx`:** Drag-and-drop upload (`POST /api/chords/analyze`), navbar search + Day/Night theme toggle, history sidebar (`GET /api/chords`) with dustbin permanent delete (`DELETE /api/chords/{id}` + `ConfirmDeleteModal`), `<audio>` `requestAnimationFrame` sync loop updating `activeIdx` React state only on chord transitions (plus a 60 fps `scaleX` progress trace DOM ref), `NowPlayingPanel`, `ChordTimeline`, and `ChordDiagramModal`.
+- **`ChordFinderPage.tsx`:** Centered empty-state upload card (`.cf-empty-upload-wrap`), native stretched `<input type="file">` overlay (`.cf-dropzone-input`) for reliable Edge WebView2 file picking alongside drag-and-drop, automatic title/file form reset on successful analysis (`POST /api/chords/analyze`), navbar search + Day/Night theme toggle, history sidebar (`GET /api/chords`) with dustbin permanent delete (`DELETE /api/chords/{id}` + `ConfirmDeleteModal`), `<audio>` `requestAnimationFrame` sync loop updating `activeIdx` React state only on chord transitions (plus a 60 fps `scaleX` progress trace DOM ref), `NowPlayingPanel`, `ChordTimeline`, and `ChordDiagramModal`.
+- **TypeScript Config (`web/tsconfig.json`):** Uses `paths` (`"@/*": ["./src/*"]`) without the deprecated `baseUrl` setting.
 
 ---
 
-## 7. Data Contracts
+## 7. Desktop Packaging, Installer & Landing Page
+
+- **Desktop Launcher (`launcher.py`):**
+  - Calls `multiprocessing.freeze_support()` on startup and configures runtime paths before importing `backend.api`.
+  - When frozen (`sys.frozen`), redirects `None` `stdout`/`stderr` to `%LOCALAPPDATA%\SwaradhanaAI\app.log` (single-line logging without duplicating `StreamHandler`), prepends `_MEIPASS/bin` (`ffmpeg.exe`, `ffprobe.exe`) to `PATH`, sets writable `SARGAM_SONGS_DIR` / `SARGAM_CHORDS_DIR` under `%LOCALAPPDATA%\SwaradhanaAI\`, defaults `SARGAM_MODEL_DIR` to `_MEIPASS/models`, and points `web_dist_dir` to `_MEIPASS/web/dist`.
+  - `find_free_port(8000)` probes `127.0.0.1:8000` (with `SO_EXCLUSIVEADDRUSE` on Windows) and falls back to an OS-assigned port if `8000` is occupied.
+  - Starts `uvicorn.Server` (`log_config=None`) on a daemon thread, polls `/api/songs` until HTTP `200`, sets `SetCurrentProcessExplicitAppUserModelID("SwaradhanaAI.Desktop.1.0.0")`, applies multi-res `icon.ico` (`WM_SETICON` `ICON_SMALL` + `ICON_BIG`), opens the `pywebview` Edge WebView2 window (`private_mode=False` with persistent `storage_path`), and shuts down `uvicorn.Server` cleanly on close.
+- **PyInstaller Bundle (`swaradhana.spec`):**
+  - Windowed `--onedir` build (`console=False`, `exclude_binaries=True`, `icon=icon.ico` embedding all 7 resolutions `16×16..256×256`).
+  - Bundles `web/dist`, `ffmpeg.exe` + `ffprobe.exe`, and offline models (`rmvpe.onnx`, `audio-separator/{htdemucs.yaml,955717e8-8726e21a.th,download_checks.json}`, `chords/{btc_model_large_voca.pt,run_config.yaml}`) while excluding unused `alignment/` weights, `pytest`, `playwright`, `transformers`, `torchvision`, and extra GUI toolkits.
+- **Inno Setup Installer (`installer/swaradhana.iss`):**
+  - Compiles `dist/SwaradhanaAI/*` into `dist/installer/SwaradhanaAI-Setup.exe` (`x64compatible`, `lzma2/fast`, `SetupIconFile=..\icon.ico`, matching `AppUserModelID` on shortcuts, and preserving `%LOCALAPPDATA%\SwaradhanaAI\` on uninstall).
+- **Landing Page & GitHub Pages (`landingpage/`, `.github/workflows/deploy-pages.yml`):**
+  - Static landing page (`landingpage/index.html`, `sound.mp3`, `.nojekyll`) with download CTAs pointing directly to the `v1.0.0` release asset, deployed automatically from `main` via GitHub Actions (`actions/upload-pages-artifact` + `actions/deploy-pages`).
+
+---
+
+## 8. Data Contracts
 
 ### Note Visualiser (`songs/<id>/song.json`)
 ```json
@@ -243,7 +280,7 @@ This document is a complete technical onboarding guide to **Swaradhana AI**. It 
 
 ---
 
-## 8. Automated Tests
+## 9. Automated Tests
 
 - `tests/test_m1_pipeline.py` (8 tests): verifies swara naming (`392 Hz` → `G4`), device overrides, max duration guard, pitch cleaning & octave repair, note segmentation boundaries, tuning-adjusted Sa suggestion, key finder accuracy against fifth-heavy bass/antara vocals, and synthetic 3-tone end-to-end RMVPE accuracy (`<= 50 ms`).
 - `tests/test_m2_api.py` (1 test): verifies Note Visualiser FastAPI upload → background job polling → `song.json` fetch → `PATCH` persistence → HTTP `206`/`416` range streaming.
