@@ -14,7 +14,7 @@
 [![Tests: 32 Passing](https://img.shields.io/badge/Tests-32%20Passing-2EA44F)](#automated-tests)
 
 [Download (.exe)](#windows-desktop-app-swaradhanaai-setupexe) ·
-[Screenshots](#visual-showcase) ·
+[Features](#features) ·
 [Architecture](#architecture) ·
 [Local Setup](#local-setup) ·
 [Tests](#automated-tests)
@@ -36,30 +36,6 @@
 
 ---
 
-## Visual Showcase
-
-### Note Visualiser
-
-| Note Visualiser in Action | A–B Drag-Region Loop |
-| :---: | :---: |
-| <img src="docs/assets/02-note-visualiser.png" alt="Note Visualiser in Action" /> | <img src="docs/assets/03-note-visualiser-ab-loop.png" alt="Note Visualiser A-B Drag-Region Loop" /> |
-
-### Chord Finder
-
-<div align="center">
-  <img src="docs/assets/04-chord-finder.png" alt="Chord Finder Synced Timeline, Now/Next/After Panel, and Transpose/Capo Controls" width="900" />
-</div>
-
-### Live Upload & Processing
-
-| Note Visualiser Upload (6-Stage Progress Ring) | Chord Finder Upload |
-| :---: | :---: |
-| <img src="docs/assets/05-upload-note-visualiser.png" alt="Note Visualiser Upload Card with 6-Stage Progress Ring" /> | <img src="docs/assets/06-upload-chord-finder.png" alt="Chord Finder Upload Card" /> |
-
-> *Screenshots are shown in **Light Mode** for readability; **Dark Mode** is built in across every page and persists automatically via `localStorage`.*
-
----
-
 ## Windows Desktop App (`SwaradhanaAI-Setup.exe`)
 
 Download the standalone Windows x64 installer from **[GitHub Releases](https://github.com/krrish4666/swaradhana-ai/releases/latest)** (`SwaradhanaAI-Setup.exe`).
@@ -70,26 +46,47 @@ Download the standalone Windows x64 installer from **[GitHub Releases](https://g
 
 ---
 
-## Key Features
+## Features
 
 From the **Swaradhana AI HomePage** (`/`), you can launch two completely independent services:
 
 ### 1. Note Visualiser (`/note-visualiser.html`)
-- **Vocal & Stem Separation:** Separates `vocals.wav`, `instrumental.wav` (`drums + bass + other`), and `bass.wav` using `htdemucs.yaml` via `audio-separator` (configurable for BS-RoFormer).
-- **Vocal F0 Extraction & Cleanup:** Uses `RMVPE ONNX` (`10 ms` hop) followed by short-blip removal, median smoothing, and automatic octave-flip correction.
-- **Full-Spectrum Key / Tonic (`Sa`) Finder:** Combines `65–2000 Hz` sustained instrumental chroma, `40–300 Hz` bass chroma, vocal pitch duration & cadence, 10 Hindustani thaat profile correlations, and `Sa–Pa` fifth asymmetry to automatically set `sa_hz`.
-- **Interactive Timeline Canvas & Responsive Web Player:**
-  - **Scrollable & Zoomable Pitch Timeline:** Sticky Devanagari left Y-axis (`सा रे ग म...`) and Western right Y-axis with touched/active note highlights; mouse-wheel zoom (`Ctrl/Cmd + +/-`), cursor-anchored zooming, drag/Shift-wheel panning, static playback with one-shot jump graph to playhead (`F`), reset view (`R`), fullscreen toggle, `Show full line`, `Pitch curve`, and `A–B Loop` toggles.
-  - **Shaped Notation Curve & 1-to-1 Fast *Murki* Alignment:** Bold punch dots at intended note landings and rapid *murki* turns, rounded S-curve transitions, compact vibrato ripples, gentle organic waves on sustained notes, and non-overlapping swara labels. Canvas dots, Y-axis glows, bottom strip chips, and single-dot click loops stay aligned 1-to-1 even on rapid passages.
-  - **Custom Region Loop (`A–B Loop`) & Swara Progression Strip:** Hold `Shift + Drag` (or toggle `A–B Loop`) anywhere on the canvas to select and loop any time range with draggable left/right edge handles and an inline clear pill. The compact Swara strip shows **Devanagari**, **Latin sargam**, and **Western note names** together (`सा / Sa / D#4`), stays stationary during playback so rapid notes remain easy to read, and snaps instantly to the active note with `C`. Click a chip to seek, or `Shift+Click` / click canvas dots to loop single notes.
-  - **Player Controls, Upload & Library Management:** Persistent navbar search (`Search songs...`), Light/Dark theme toggle (`data-theme`), **Processed Songs** popover menu with dustbin permanent-delete (`DELETE /api/songs/{id}` + confirmation dialog removing all stems and analysis files), **Upload** card with circular progress ring, live `%` bar, and 6-step stage timeline (`Normalize Audio → Separate Stems → Extract Pitch → Clean Curve → Segment Notes → Detect Sa Key`), stem switcher (`Orig`, `Vocals`, `Inst`), speed selector (`0.25x–1.5x`), `Sa` key selector (`(Auto)` detection), live pitch readout, and responsive small-screen controls menu.
-  - **Keyboard Shortcuts:** `Space` (Play/Pause), `←` / `→` (Previous/Next phrase note), `F` (Jump graph to playhead), `C` (Jump Swara strip to active note), `R` (Reset zoom), `Ctrl/Cmd + + / -` (Zoom), `Esc` (Clear single-note / A–B loop or close menus).
+
+<div align="center">
+  <img src="docs/assets/02-note-visualiser.png" alt="Note Visualiser in Action" width="900" />
+</div>
+
+<br />
+
+- **6-Stage Vocal & Pitch Pipeline:** Separates `vocals.wav`, `instrumental.wav` (`drums + bass + other`), and `bass.wav` via `audio-separator` (`htdemucs.yaml` default, `BS-RoFormer` supported), extracts a `10 ms` `RMVPE ONNX` vocal $F_0$ curve with blip/median/octave-flip cleanup, segments discrete notes, and runs the full-spectrum Key / Tonic (`Sa`) finder (instrumental & bass chromagrams, vocal cadence, 10 Hindustani thaats, and `Sa–Pa` asymmetry).
+- **Sticky Devanagari & Western Y-Axes:** Scrollable and cursor-anchored zoomable timeline (`Ctrl/Cmd + +/-`, drag/Shift-wheel pan, `Show full line`, `Pitch curve`, and fullscreen toggle) flanked by sticky Devanagari (`सा रे ग म...`) and Western note Y-axes with live touched/active row highlights.
+- **1-to-1 Shaped *Murki* & Vibrato Curve:** Deterministic frontend shaping (`pitchShape.ts`) draws punch dots on note landings and rapid *murki* turns, rounded S-curve transitions, compact vibrato ripples, and non-overlapping swara labels—keeping canvas dots, Y-axis glows, strip chips, and single-dot click loops aligned 1-to-1.
+- **Swara Progression Strip:** Displays **Devanagari**, **Latin sargam**, and **Western note names** together (`सा / Sa / D#4`), stays stationary during playback for easy reading on fast passages, and lets you click to seek or `Shift+Click` to loop single notes.
+- **Library & Player Controls:** Persistent navbar search (`Search songs...`), Light/Dark theme toggle (`data-theme`), **Processed Songs** menu with permanent dustbin deletion (`DELETE /api/songs/{id}` + confirmation modal), 6-stage **Upload** progress modal, stem switcher (`Orig`, `Vocals`, `Inst`), playback speed (`0.25x–1.5x`), `Sa` key override, live pitch readout, and responsive small-screen controls.
+- **Keyboard Shortcuts:** `Space` (Play/Pause), `←` / `→` (Previous/Next phrase note), `F` (Jump graph to playhead), `C` (Jump Swara strip to active note), `R` (Reset zoom), `Ctrl/Cmd + + / -` (Zoom), and `Esc` (Clear single-note / A–B loop or close menus).
+
+<div align="center">
+  <img src="docs/assets/03-note-visualiser-ab-loop.png" alt="Note Visualiser A–B Drag-Region Loop" width="900" />
+</div>
+
+<br />
+
+- **A–B Drag-Region Loop:** Hold `Shift + Drag` (or toggle `A–B Loop`) anywhere on the pitch canvas to select and seamlessly loop any time region (`>= 0.15 s`), adjust boundaries with draggable left/right edge handles, inspect matching `.is-region-looped` chips highlighted in the Swara strip, and clear the region with the inline `.loop-region-pill` button or `Esc`.
 
 ### 2. Chord Finder (`/chord-finder.html`)
-- **Fast AI Chord Detection (`BTC`):** Extracts `22.05 kHz` mono log-CQT features and runs overlapping `108`-frame windows through the 170-class **Bi-directional Transformer for Chord Recognition (`BTC-ISMIR19`)**, smoothed with softmax-driven Viterbi HMM decoding (`librosa.sequence.viterbi_discriminative`). Runs in ~1–3 seconds on CPU with no stem separation required.
-- **Synced Chord Timeline & Now Playing Panel:** HTML5 `<audio>` synced via `requestAnimationFrame` + $O(\log n)$ binary search, displaying **Now / Next / After** cards with a live progress trace bar and clickable duration-scaled chord blocks.
-- **Guitar & Keyboard Diagrams (`216` Chords + `90` Flat Aliases):** Generates open voicings, CAGED movable E/A barre shapes, slash-chord voicings, and single-octave piano SVGs. Click any chord badge or card to inspect fingerings.
-- **Transpose, Beginner Mode & Library Management:** Semitone transpose (`-11..+11`), automatic chord simplification (`maj7`/`sus4`/`m7b5` → open shapes), optimal capo solver (`Capo 0–7`), song difficulty badge (`easy` / `moderate` / `advanced`), navbar search filtering, Light/Dark theme toggle, and dustbin permanent-delete (`DELETE /api/chords/{id}` + confirmation dialog).
+
+<div align="center">
+  <img src="docs/assets/04-chord-finder.png" alt="Chord Finder Synced Timeline, Now/Next/After Panel, and Transpose/Capo Controls" width="900" />
+</div>
+
+<br />
+
+- **170-Class `BTC-ISMIR19` + Viterbi HMM:** Extracts `22.05 kHz` mono log-CQT features and runs overlapping `108`-frame windows through the Bi-directional Transformer (`BTC`), smoothed with softmax-driven Viterbi HMM decoding (`~1–3 s` on CPU with no stem separation required).
+- **Synced Timeline & Now/Next/After Panel:** HTML5 `<audio>` synced via `requestAnimationFrame` + $O(\log n)$ binary search, rendering **Now / Next / After** cards, a live progress trace bar, and clickable duration-scaled chord blocks.
+- **Transpose & Beginner Mode Capo Solver:** Semitone transpose (`-11..+11`), automatic chord simplification (`maj7`/`sus4`/`m7b5` → open shapes), optimal capo solver (`Capo 0–7`), and song difficulty badge (`easy` / `moderate` / `advanced`).
+- **Guitar & Keyboard SVG Diagrams (`216` Chords + `90` Flat Aliases):** Generates open voicings, CAGED movable E/A barre shapes, slash-chord voicings, and single-octave piano SVGs—click any chord badge or card to inspect fingerings, alongside navbar search, Light/Dark theme toggle, and dustbin permanent delete (`DELETE /api/chords/{id}`).
+
+*Screenshots are shown in Light Mode for readability; Dark Mode is built in across every page and persists via `localStorage`.*
 
 ---
 
